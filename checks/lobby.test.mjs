@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {request} from 'node:http';
+import {createHash,randomBytes} from 'node:crypto';
+import {createLobby,publicHost} from '../server.mjs';
+
+const passcode='A private example password 123!';
+const clientSecret='c'.repeat(64);
+const origin='https://'+publicHost;
+const hash=value=>createHash('sha256').update(value).digest('hex');
+
+export async function setup(t){
+  let time=Date.now();
+  const server=createLobby({passcode,clientSecret,clock:()=>time});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(async()=>{server.close();await once(server,'close')});
+  let cookie='';
+  function call(route,body,headers={}){
+    return new Promise((resolve,reject)=>{
+      const req=request({hostname:'127.0.0.1',port:server.address().port,path:route,method:body===undefined?'GET':'POST',
+        headers:{host:publicHost,origin,'x-forwarded-proto':'https','content-type':'application/json',cookie,...headers}},
+        async res=>{
+          let text='';for await(const chunk of res)text+=chunk;
+          const set=res.headers['set-cookie']?.[0];
+          if(set){assert.match(set,/; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure/);assert.doesNotMatch(set,/Domain=/i);cookie=set.split(';')[0]}
+          let data;try{data=JSON.parse(text)}catch{}
+          resolve({status:res.statusCode,location:res.headers.location,data,text});
+        });
+      req.on('error',reject);req.end(body===undefined?undefined:JSON.stringify(body));
+    });
+  }
+  return {call,advance:ms=>time+=ms};
+}
+const service={authorization:'Bearer '+clientSecret,origin:''};
+
+test('independent lobby checks credentials, host and request origin',async t=>{
+  const {call}=await setup(t);
+  assert.equal((await call('/')).status,200);
+  assert.match((await call('/')).text,/Codex Hub/);
+  assert.doesNotMatch((await call('/')).text,/Testwerk/);
+  for(const route of ['/lobby.css','/lobby.js'])assert.equal((await call(route)).status,200);
+  assert.equal((await call('/login',{code:passcode},{host:'codex-hub.bisqwitt.dev'})).status,403);
+  assert.equal((await call('/login',{code:passcode},{origin:'https://evil.test'})).status,403);
+  assert.equal((await call('/login',{code:passcode},{'x-forwarded-proto':'http'})).status,403);
+  assert.equal((await call('/login',{code:'invalid'})).status,401);
+  assert.deepEqual((await call('/session')).data,{authenticated:false});
+  assert.equal((await call('/login',{code:passcode})).status,200);
+  assert.deepEqual((await call('/session')).data,{authenticated:true});
+  assert.equal((await call('/state')).status,404);
+});
+test('server-to-server single-use exchange, expiry, revocation and separate secret',async t=>{
+  const {call,advance}=await setup(t);
+  const verifier=randomBytes(32).toString('hex'),state=hash(verifier);
+  const auth='/sso/authorize?state='+state;
+  const initial=await call(auth);
+  assert.equal(initial.location,origin+'/?state='+state);
+  await call('/login',{code:passcode});
+  async function ticket(){
+    const res=await call(auth);
+    assert.equal(res.status,303);
+    const url=new URL(res.location);
+    assert.equal(url.origin,'https://codex-hub.bisqwitt.dev');
+    assert.equal(url.searchParams.get('state'),state);
+    return url.searchParams.get('code');
+  }
+  const code=await ticket();
+  assert.equal((await call('/sso/exchange',{code,verifier})).status,401);
+  assert.equal((await call('/sso/exchange',{code,verifier:state},service)).status,403);
+  const res=await call('/sso/exchange',{code,verifier},service);
+  assert.equal(res.status,200);
+  const {grant}=res.data;
+  assert.equal((await call('/sso/exchange',{code,verifier},service)).status,403);
+  assert.deepEqual((await call('/sso/session',{grant},service)).data,{authenticated:true});
+  assert.equal((await call('/sso/session',{grant})).status,401);
+  const expired=await ticket();advance(61000);
+  assert.equal((await call('/sso/exchange',{code:expired,verifier},service)).status,403);
+  await call('/sso/revoke',{grant},service);
+  assert.deepEqual((await call('/sso/session',{grant},service)).data,{authenticated:false});
+  assert.deepEqual((await call('/session')).data,{authenticated:false});
+  await call('/login',{code:passcode});
+  const second=(await call('/sso/exchange',{code:await ticket(),verifier},service)).data.grant;
+  await call('/logout',{});
+  assert.deepEqual((await call('/sso/session',{grant:second},service)).data,{authenticated:false});
+});

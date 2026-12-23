@@ -1,0 +1,49 @@
+:root{color-scheme:dark;--bg:#101311;--surface:#191d19;--line:#30372f;--text:#f0f1e9;--muted:#a4ab9e;--accent:#ccf2a4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+button:disabled{cursor:wait;opacity:.65}
+.shell{max-width:1200px;margin:auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:0 48px}
+.top{min-height:88px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.identity{display:flex;align-items:center;font-weight:750;font-size:23px;letter-spacing:-.06em}
+.domain{color:var(--muted)}
+.mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--bg);font-weight:850;font-size:25px;margin-right:12px;letter-spacing:-.1em;padding-right:3px}
+.quiet{border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);padding:10px 16px}
+.quiet:hover{background:var(--surface)}
+main{flex:1}
+.intro h1{font-size:clamp(42px,6vw,76px);line-height:1.04;letter-spacing:-.065em;margin:20px 0 18px;font-weight:650}
+.intro p{color:var(--muted);margin:0;font-size:18px}
+.accent-line{display:block;width:36px;height:3px;border-radius:3px;background:var(--accent)}
+.login{min-height:65vh;display:grid;grid-template-columns:1.25fr minmax(280px,400px);align-items:center;gap:64px;padding:56px 0}
+.login-card{border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:32px;box-shadow:0 24px 90px #0003}
+.login-card h2{font-size:26px;letter-spacing:-.04em;margin:0 0 28px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
+input{display:block;width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:14px}
+.primary{margin-top:16px;background:var(--accent);color:var(--bg);font-weight:700;border:0;border-radius:9px;padding:14px 16px;width:100%;display:flex;justify-content:space-between}
+.primary:hover{background:#dfffc2}
+.dashboard-intro{padding:78px 0 56px}
+.section-title{font-size:18px;letter-spacing:-.02em;margin:0 0 14px}
+.services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.service{border:1px solid var(--line);background:var(--surface);border-radius:16px;min-height:245px;padding:23px;display:flex;flex-direction:column;justify-content:space-between;gap:22px;min-width:0}
+.service.active{border-color:#52664a;transition:transform .18s,border-color .18s,background .18s}
+.service.active:hover{transform:translateY(-3px);border-color:var(--accent);background:#222b20}
+.service-top,.service-bottom{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.symbol{display:grid;place-items:center;width:46px;height:46px;background:#272f25;border-radius:12px;color:#b3c3a8;font:700 23px ui-monospace,monospace}
+.active .symbol{background:var(--accent);color:var(--bg)}
+.status{font-size:12px;color:var(--muted);white-space:nowrap}
+.available{color:var(--accent)}
+.status i{display:inline-block;width:7px;height:7px;background:var(--accent);border-radius:50%;margin-right:3px}
+.service h3{font-size:23px;letter-spacing:-.04em;margin:0 0 6px}
+.service p{color:var(--muted);margin:0;font-size:14px}
+.service-bottom{font-size:14px;color:var(--accent);border-top:1px solid var(--line);padding-top:16px}
+.muted{color:var(--muted)}
+.error{font-size:14px;color:#ffb4a7;margin-bottom:0}
+.center{padding:90px 0;text-align:center;color:var(--muted)}
+footer{margin-top:68px;display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding:22px 0;color:var(--muted);font-size:13px}
+@media(max-width:800px){.shell{padding:0 26px}.login{grid-template-columns:1fr;gap:32px}.services{grid-template-columns:1fr}.dashboard-intro{padding:58px 0 36px}.service{min-height:220px}}
+@media(max-width:400px){.shell{padding:0 16px}.login-card{padding:22px}.top{min-height:74px}footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

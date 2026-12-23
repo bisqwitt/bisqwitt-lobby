@@ -1,0 +1,7 @@
+{
+  "name": "bisqwitt-hub",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.23" },
+  "scripts": { "start": "node server.mjs", "test": "node --test checks/*.test.mjs" }
+}
