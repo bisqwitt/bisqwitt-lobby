@@ -41,7 +41,7 @@ export function createSshView(api,$){
       const {ticket}=await api('/ssh/ticket',{target:target.value,code:code.value});code.value='';
       if(current!==revision)return;
       const mount=document.createElement('div');mount.id='terminalMount';mount.className='terminal-mount';$('terminalPlaceholder').hidden=true;$('terminalViewport').append(mount);
-      term=new window.Terminal({cursorBlink:true,scrollback:3000,fontFamily:'Consolas, SFMono-Regular, monospace',fontSize:14,theme:{background:'#0a0e0b',foreground:'#e2ecdc',cursor:'#ccf2a4'}});
+      term=new window.Terminal({cursorBlink:true,scrollback:3000,fontFamily:'Consolas, SFMono-Regular, monospace',fontSize:14,theme:{background:'#080808',foreground:'#eee',cursor:'#fff'}});
       fit=new window.FitAddon.FitAddon();term.loadAddon(fit);term.open(mount);fit.fit();
       $('consoleTitle').textContent=target.selectedOptions[0].textContent;
       const url=new URL('/ssh/socket',location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';

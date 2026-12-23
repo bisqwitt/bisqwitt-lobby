@@ -3,21 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101311">
+<meta name="theme-color" content="#080808">
 <title>bisqwitt.dev</title>
 <link rel="stylesheet" href="/lobby.css">
 </head>
 <body>
-<div class="shell">
-<header class="top">
-  <a class="identity" href="/" aria-label="bisqwitt.dev Startseite"><span class="mark" aria-hidden="true">b.</span> bisqwitt<span class="domain">.dev</span></a>
-  <button id="logout" class="quiet" hidden>Abmelden</button>
-</header>
-<main>
-  <section id="loading" class="center" aria-live="polite"><p>Verbindung wird geprüft …</p></section>
-  <section id="login" class="login" hidden>
-    <form id="loginForm" class="login-card">
-      <svg class="login-art" viewBox="-100 -56 200 112" fill="none" stroke="currentColor" stroke-width=".6" aria-hidden="true">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="orbits">
         <ellipse id="orbit" rx="89" ry="23" transform="rotate(-32)"/>
         <use href="#orbit" transform="rotate(3)"/>
         <use href="#orbit" transform="rotate(6)"/>
@@ -40,7 +33,19 @@
         <use href="#orbit" transform="rotate(57)"/>
         <use href="#orbit" transform="rotate(60)"/>
         <use href="#orbit" transform="rotate(63)"/>
-      </svg>
+    </g>
+  </defs>
+</svg>
+<div class="shell">
+<header class="top">
+  <a class="identity" href="/" aria-label="bisqwitt.dev Startseite">bisqwitt<span class="domain">.dev</span></a>
+  <button id="logout" class="quiet" hidden>Abmelden</button>
+</header>
+<main>
+  <section id="loading" class="center" aria-live="polite"><p>Verbindung wird geprüft …</p></section>
+  <section id="login" class="login" hidden>
+    <form id="loginForm" class="login-card">
+      <svg class="login-art" viewBox="-100 -56 200 112" fill="none" stroke="currentColor" stroke-width=".6" aria-hidden="true"><use href="#orbits"/></svg>
       <h1>bisqwitt<span class="domain">.dev</span></h1>
       <p class="login-subtitle">Privater Arbeitsbereich</p>
       <label for="code">Zugangscode</label>
@@ -51,9 +56,11 @@
   </section>
   <section id="dashboard" hidden>
     <div class="intro dashboard-intro">
-      <span class="accent-line"></span>
-      <h1>Dein Workspace.</h1>
-      <p>Wähle einen Dienst, um loszulegen.</p>
+      <div>
+        <h1>Dein <em>Workspace.</em></h1>
+        <p>Wähle einen Dienst, um loszulegen.</p>
+      </div>
+      <svg class="workspace-art" viewBox="-100 -56 200 112" fill="none" stroke="currentColor" stroke-width=".6" aria-hidden="true"><use href="#orbits"/></svg>
     </div>
     <h2 class="section-title">Dienste</h2>
     <div class="services">
@@ -82,7 +89,7 @@
   </section>
   <section id="ssh" class="ssh-view" hidden>
     <button class="quiet back" type="button" id="backToHub">← Workspace</button>
-    <div class="ssh-heading"><div><h1>SSH Terminal</h1><p>Interaktiver Zugriff auf deine Railway-Umgebungen.</p></div><span id="sshStatus" class="ssh-status" role="status">Getrennt</span></div>
+    <div class="ssh-heading"><div><h1>SSH <em>Terminal</em></h1><p>Interaktiver Zugriff auf deine Railway-Umgebungen.</p></div><span id="sshStatus" class="ssh-status" role="status">Getrennt</span></div>
     <div class="ssh-layout">
       <form class="ssh-controls" id="sshForm">
         <label for="sshTarget">Ziel</label>
