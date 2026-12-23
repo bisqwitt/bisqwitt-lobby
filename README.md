@@ -18,3 +18,31 @@ Sessions sind acht Stunden gültig und werden bei Neustart der Lobby ungültig. 
 ## Tests
 
 `npm test` prüft die Lobby unabhängig von Codex Hub. `node integration.mjs` prüft den gesamten Login zwischen beiden lokalen Projekten (benötigt den benachbarten Ordner codex-hub). Die Tests verwenden ausschliesslich Testpasswörter und keine Live-Dienste.
+
+## SSH-Terminal (optional)
+
+Die Lobby enthält ein xterm.js-Terminal mit einer nativen SSH-PTY-Verbindung über den Railway-Relay `ssh.railway.com`. Der WebSocket überträgt nur Terminaldaten; der SSH-Schlüssel bleibt im Lobby-Service. Der Benutzer muss für jede neue Verbindung den bestehenden Zugangscode bestätigen. Das Einmalticket ist 30 Sekunden gültig, an die zentrale Sitzung gebunden und kein Railway-Credential. Logout (auch aus Codex Hub), Ablauf der Login-Sitzung, 10 Minuten ohne Eingabe oder 30 Minuten Gesamtdauer beenden die Verbindung. Es gibt maximal eine offene Verbindung pro Anmeldung und zwei pro Lobby-Instanz. Für den Lobby-Service sollte weiterhin nur eine Replica verwendet werden (die Sitzungen liegen im Arbeitsspeicher).
+
+### Einmalige Einrichtung
+
+1. Einen **neuen, ausschliesslich dafür verwendeten** OpenSSH-Ed25519-Schlüssel ausserhalb des Repos erzeugen, beispielsweise in PowerShell:
+
+   ```powershell
+   $key = Join-Path $env:USERPROFILE '.ssh\bisqwitt-hub-railway'
+   ssh-keygen -t ed25519 -f $key -C 'bisqwitt-hub-railway'
+   railway ssh keys add --key "$key.pub" --name 'bisqwitt-hub-railway'
+   ```
+
+   Für den unbeaufsichtigten Lobby-Service muss dieser spezielle Schlüssel ohne Passphrase erzeugt werden. Vorhandene persönliche / GitHub-Schlüssel nicht wiederverwenden. Railway-SSH-Schlüssel gelten nicht ausschliesslich für einzelne Ziele; einen möglichst restriktiv berechtigten Railway-Account verwenden. Der Schlüssel kann bei kompromittiertem Lobby-Service entwendet werden (auch wenn er nie im Browser oder Git gespeichert wird). In Railway kann man ihn jederzeit widerrufen.
+2. Nur im Railway-Service **bisqwitt-hub**, als sealed/private Variable `BISQWITT_SSH_PRIVATE_KEY_BASE64` setzen. Den Wert lokal direkt in die Zwischenablage kopieren, nicht in Chat oder Git:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes($key)) | Set-Clipboard
+   ```
+
+   Base64 ist keine Verschlüsselung. Nach dem Einfügen die Zwischenablage leeren (`Set-Clipboard -Value ''`).
+3. `BISQWITT_SSH_HOST_KEYS` enthält die ausdrücklich erlaubten Host-Key-Fingerprints von `ssh.railway.com` (`SHA256:...`, mehrere durch Leerzeichen oder Komma getrennt). Bekannte Schlüssel lassen sich lokal mit `ssh-keygen -F ssh.railway.com | ssh-keygen -lf -` anzeigen. Railway veröffentlicht keine verifizierbare Liste und rotiert seine Relay-Hostschlüssel. Unbekannte Schlüssel werden deshalb abgelehnt und der vorgelegte Fingerprint angezeigt. `ssh-keyscan` allein kann die Echtheit **nicht** bestätigen. Nur nach einer bewussten Vertrauensentscheidung erlauben; bei Schlüsselwechsel müssen die Pins angepasst werden. Wenn die Identität nicht hinreichend geprüft werden kann, SSH nicht aktivieren und stattdessen die Railway-Konsole verwenden.
+4. `BISQWITT_SSH_SANDBOX_ID` auf `${{codex-hub.CODEX_RAILWAY_SANDBOX_ID}}` setzen (Railway-Variablenreferenz), sodass das Terminal exakt die Worker-Sandbox verwendet. Die beiden Service-Ziele sind fest auf `bisqwitt.dev` und `codex-hub.bisqwitt.dev` gesetzt. Optional `BISQWITT_SSH_SANDBOX_PROJECT_TOKEN` als private Referenz auf `${{codex-hub.CODEX_RAILWAY_PROJECT_TOKEN}}` setzen: damit sendet das offizielle Railway-SDK nur während einer offenen Sandbox-Sitzung alle 60 Sekunden einen Keepalive. Ohne diesen Projekt-Token kann Railway die Sandbox früher schlafen legen. Es werden keine Sandboxes erstellt oder gelöscht.
+5. `BISQWITT_SSH_ENABLED=1` setzen und deployen. Bei unvollständiger SSH-Konfiguration bleibt die Lobby funktionsfähig und SSH deaktiviert. `npm install` erzeugt bei normalem Netzwerkzugriff die Lockdatei; Docker installiert die Abhängigkeiten vor den Tests.
+
+Erster Live-Test: bei allen drei Zielen `hostname`, `pwd` und `whoami` ausführen, das Terminal trennen und erneut verbinden. Zusätzlich Logout mit geöffnetem Terminal testen. Die SSH-Verbindung selbst wird in den Unit-Tests simuliert.

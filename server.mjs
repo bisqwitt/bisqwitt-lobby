@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
+import {createTerminals,sshSettings} from './terminal.mjs';
 
 export const publicHost='bisqwitt.dev';
 const hubOrigin='https://codex-hub.bisqwitt.dev';
@@ -13,7 +14,11 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 const valid=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const equal=(a,b)=>timingSafeEqual(Buffer.from(digest(a)),Buffer.from(digest(b)));
 const validPassword=value=>typeof value==='string'&&value.length>=20&&value.length<=256&&value===value.trim()&&!/[\x00-\x1f\x7f-\x9f]/.test(value);
-const pages={'/':['lobby.html','text/html'],'/lobby.css':['lobby.css','text/css'],'/lobby.js':['lobby.js','text/javascript']};
+const pages={'/':['lobby.html','text/html'],'/lobby.css':['lobby.css','text/css'],'/lobby.js':['lobby.js','text/javascript'],
+  '/terminal.js':['terminal.js','text/javascript'],
+  '/vendor/xterm.js':['node_modules/@xterm/xterm/lib/xterm.js','text/javascript'],
+  '/vendor/xterm.css':['node_modules/@xterm/xterm/css/xterm.css','text/css'],
+  '/vendor/fit.js':['node_modules/@xterm/addon-fit/lib/addon-fit.js','text/javascript']};
 function check(ok,message,status=400){if(!ok)throw Object.assign(Error(message),{status})}
 function redirect(res,to){res.writeHead(303,{Location:to});res.end()}
 async function read(req){
@@ -28,21 +33,22 @@ function getCookie(req,name){
   const value=values.length===1?values[0].slice(name.length+1):'';
   return valid(value)?value:null;
 }
-export function createLobby({passcode,clientSecret,online=true,clock=Date.now}){
+export function createLobby({passcode,clientSecret,online=true,clock=Date.now,terminal=null}){
   check(validPassword(passcode),'BISQWITT_ACCESS_CODE: 20 bis 256 Zeichen erforderlich.');
   check(valid(clientSecret),'BISQWITT_SSO_SECRET: 64 zufällige Hex-Zeichen erforderlich.');
   check(!equal(passcode,clientSecret),'SSO-Secret darf nicht dem Zugangscode entsprechen.');
-  const central=new Map(),tickets=new Map(),grants=new Map(),limits=new Map();
+  const central=new Map(),tickets=new Map(),grants=new Map(),limits=new Map(),sshTickets=new Map();
   const cookieName=online?sessionCookie:'bisqwitt-local';
   function cookie(res,value,age){
     res.setHeader('Set-Cookie',cookieName+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(online?'; Secure':''));
   }
   function prune(){
     const now=clock();
-    for(const [id,expiry] of central)if(expiry<=now)central.delete(id);
+    for(const [id,expiry] of central)if(expiry<=now){central.delete(id);terminal?.revoke(id)}
     for(const [id,ticket] of tickets)if(ticket.expiry<=now||!central.has(ticket.parent))tickets.delete(id);
     for(const [id,parent] of grants)if(!central.has(parent))grants.delete(id);
     for(const [id,entry] of limits)if(entry.until<=now)limits.delete(id);
+    for(const [id,ticket] of sshTickets)if(ticket.expiry<=now||!central.has(ticket.parent))sshTickets.delete(id);
   }
   function limit(key,count){
     let entry=limits.get(key);
@@ -53,16 +59,18 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now}){
     const value=getCookie(req,cookieName),id=value&&digest(value);
     return central.has(id)?id:null;
   }
-  function revoke(parent){if(parent)central.delete(parent);prune()}
+  function revoke(parent){if(parent){central.delete(parent);terminal?.revoke(parent)}prune()}
+  const hostFor=()=>online?publicHost:'127.0.0.1:'+server.address().port;
+  const originFor=()=> (online?'https://':'http://')+hostFor();
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' "+(online?'wss://'+publicHost:'ws://'+hostFor())+"; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     const reply=(body,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body))};
     try{
       if(req.method==='GET'&&req.url==='/healthz')return reply({ok:true});
-      const host=online?publicHost:'127.0.0.1:'+server.address().port,origin=(online?'https://':'http://')+host;
+      const host=hostFor(),origin=originFor();
       check(req.headers.host===host,'Ungültiger Host.',403);
       if(online){check(req.headers['x-forwarded-proto']==='https','HTTPS erforderlich.',403);res.setHeader('Strict-Transport-Security','max-age=31536000')}
       const post=req.method==='POST';
@@ -93,10 +101,27 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now}){
       if(post)check(req.headers.origin===origin,'Ungültige Herkunft.',403);
       if(!post&&Object.hasOwn(pages,url.pathname)){
         const [file,type]=pages[url.pathname];
+        if(file.startsWith('node_modules/')&&!fs.existsSync(new URL(file,import.meta.url)))return reply({error:'Terminal nicht installiert.'},404);
         res.setHeader('Content-Type',type+'; charset=utf-8');
         return res.end(fs.readFileSync(new URL(file,import.meta.url)));
       }
       if(!post&&url.pathname==='/session')return reply({authenticated:!!parentFor(req)});
+      if(url.pathname==='/ssh/targets'&&!post){
+        check(parentFor(req),'Nicht angemeldet.',401);
+        return reply({enabled:!!terminal,targets:terminal?.targets()||[]});
+      }
+      if(url.pathname==='/ssh/ticket'&&post){
+        const parent=parentFor(req);check(parent,'Nicht angemeldet.',401);
+        check(terminal,'SSH ist noch nicht eingerichtet.',503);
+        limit('ssh',8);
+        const body=await read(req);
+        check(typeof body.code==='string'&&equal(body.code.trim(),passcode),'Zugangscode prüfen.',401);
+        check(terminal.targets().some(target=>target.id===body.target&&target.available),'SSH-Ziel nicht verfügbar.',400);
+        // One outstanding, short-lived, single-use ticket per parent session.
+        for(const [id,ticket] of sshTickets)if(ticket.parent===parent)sshTickets.delete(id);
+        const ticket=fresh();sshTickets.set(digest(ticket),{parent,target:body.target,expiry:clock()+30000});
+        return reply({ticket});
+      }
       if(post&&url.pathname==='/login'){
         if(parentFor(req))return reply({ok:true});
         limit('login',12);
@@ -123,10 +148,35 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now}){
       return reply({error:'Unbekannter Pfad.'},404);
     }catch(error){return reply({error:error.status?error.message:'Interner Fehler.'},error.status||500)}
   });
+  server.on('upgrade',(req,socket,head)=>{
+    const deny=()=>socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    try{
+      prune();
+      if(!terminal||req.url!=='/ssh/socket'||req.headers.host!==hostFor()||req.headers.origin!==originFor()||
+          (online&&req.headers['x-forwarded-proto']!=='https'))return deny();
+      const parent=parentFor(req);
+      const protocols=req.headers['sec-websocket-protocol']?.split(',').map(x=>x.trim())||[];
+      if(!parent||protocols.length!==2||protocols[0]!=='bisqwitt-ssh-v1'||!/^t\.[a-f0-9]{64}$/.test(protocols[1]))return deny();
+      const id=digest(protocols[1].slice(2)),ticket=sshTickets.get(id);
+      if(!ticket||ticket.parent!==parent)return deny();
+      sshTickets.delete(id);
+      if(!terminal.accept(req,socket,head,{parent,target:ticket.target,validSession:()=>central.get(parent)>clock()}))return deny();
+    }catch{socket.destroy()}
+  });
+  server.on('close',()=>terminal?.closeAll());
   return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
   const online=!!process.env.RAILWAY_PROJECT_ID;
-  const server=createLobby({online,passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET});
+  let terminal=null;
+  try{
+    const settings=sshSettings(process.env);
+    if(settings){
+      const [{WebSocketServer},{default:{Client}}]=await Promise.all([import('ws'),import('ssh2')]);
+      const Sandbox=settings.sandboxToken&&settings.sandboxId?(await import('railway')).Sandbox:null;
+      terminal=createTerminals({settings,WebSocketServer,Client,Sandbox});
+    }
+  }catch{console.error('SSH-Konfiguration ungültig. Terminal deaktiviert; Lobby bleibt verfügbar.')}
+  const server=createLobby({online,passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET,terminal});
   server.listen(Number(process.env.PORT||8080),online?'::':'127.0.0.1',()=>console.log('Bisqwitt Hub bereit'));
 }

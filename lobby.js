@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id);
 const state=new URLSearchParams(location.search).get('state');
+let sshView;
 const continuation=/^[a-f0-9]{64}$/.test(state||'')?'/sso/authorize?state='+state:null;
 async function api(route,body){
   const response=await fetch(route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});
@@ -8,8 +9,9 @@ async function api(route,body){
   return data;
 }
 function show(page){
-  for(const id of ['loading','login','dashboard','connectionError'])$(id).hidden=id!==page;
-  $('logout').hidden=page!=='dashboard';
+  if(page!=='ssh')sshView?.disconnect();
+  for(const id of ['loading','login','dashboard','ssh','connectionError'])$(id).hidden=id!==page;
+  $('logout').hidden=!['dashboard','ssh'].includes(page);
 }
 function signedIn(){
   if(continuation){location.replace(continuation);return}
@@ -31,10 +33,17 @@ $('loginForm').addEventListener('submit',async event=>{
   finally{button.disabled=false}
 });
 $('logout').addEventListener('click',async()=>{
+  sshView?.disconnect();
   $('logout').disabled=true;$('dashboardError').hidden=true;
   try{await api('/logout',{});location.replace('/')}
   catch(error){$('dashboardError').textContent=error.message;$('dashboardError').hidden=false}
   finally{$('logout').disabled=false}
 });
+$('openSsh').addEventListener('click',async()=>{
+  show('ssh');
+  try{if(!sshView){const {createSshView}=await import('/terminal.js');sshView=createSshView(api,$)}await sshView.open()}
+  catch{$('sshError').textContent='Terminal konnte nicht geladen werden.';$('sshError').hidden=false}
+});
+$('backToHub').addEventListener('click',()=>show('dashboard'));
 $('retry').addEventListener('click',start);
 start();

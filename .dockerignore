@@ -1,6 +1,9 @@
 **
 !package.json
+!package-lock.json
 !server.mjs
+!terminal.mjs
+!terminal.js
 !lobby.html
 !lobby.css
 !lobby.js
