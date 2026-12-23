@@ -18,9 +18,17 @@ main{flex:1}
 .intro h1{font-size:clamp(42px,6vw,76px);line-height:1.04;letter-spacing:-.065em;margin:20px 0 18px;font-weight:650}
 .intro p{color:var(--muted);margin:0;font-size:18px}
 .accent-line{display:block;width:36px;height:3px;border-radius:3px;background:var(--accent)}
-.login{min-height:65vh;display:grid;grid-template-columns:1.25fr minmax(280px,400px);align-items:center;gap:64px;padding:56px 0}
-.login-card{border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:32px;box-shadow:0 24px 90px #0003}
-.login-card h2{font-size:26px;letter-spacing:-.04em;margin:0 0 28px}
+body:has(#login:not([hidden])){background:radial-gradient(ellipse at 50% 20%,#223125,transparent 65%),var(--bg)}
+.shell:has(#login:not([hidden])) :is(.top,footer){display:none}
+.login{display:grid;place-items:center;grid-template-columns:minmax(0,1fr);min-height:100vh;min-height:100dvh;padding:32px 0}
+.login-card{width:min(100%,400px);padding:clamp(22px,6vw,38px);border:1px solid #374137;border-radius:24px;background:linear-gradient(155deg,#1d241e,#151915);box-shadow:0 24px 80px #0004}
+.login-card .mark{width:52px;height:52px;border-radius:15px;margin:0 auto 16px;font-size:34px}
+.login-card h1{text-align:center;font-size:30px;line-height:1.2;letter-spacing:-.055em;margin:0}
+.login-subtitle{text-align:center;color:var(--muted);font-size:14px;margin:6px 0 32px}
+.login-card label{color:var(--text);font-weight:500}
+.login-card input{border-color:#485247;border-radius:12px}
+.login-card input::placeholder{color:#969f94}
+.login-card .primary{border-radius:12px;justify-content:center;gap:10px}
 label{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
 input{display:block;width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:14px}
 .primary{margin-top:16px;background:var(--accent);color:var(--bg);font-weight:700;border:0;border-radius:9px;padding:14px 16px;width:100%;display:flex;justify-content:space-between}
@@ -44,8 +52,8 @@ input{display:block;width:100%;min-width:0;background:var(--bg);border:1px solid
 .error{font-size:14px;color:#ffb4a7;margin-bottom:0}
 .center{padding:90px 0;text-align:center;color:var(--muted)}
 footer{margin-top:68px;display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding:22px 0;color:var(--muted);font-size:13px}
-@media(max-width:800px){.shell{padding:0 26px}.login{grid-template-columns:1fr;gap:32px}.services{grid-template-columns:1fr}.dashboard-intro{padding:58px 0 36px}.service{min-height:220px}}
-@media(max-width:400px){.shell{padding:0 16px}.login-card{padding:22px}.top{min-height:74px}footer{flex-wrap:wrap}}
+@media(max-width:800px){.shell{padding:0 26px}.services{grid-template-columns:1fr}.dashboard-intro{padding:58px 0 36px}.service{min-height:220px}}
+@media(max-width:400px){.shell{padding:0 16px}.top{min-height:74px}footer{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .ssh-card{color:inherit;text-align:left;font:inherit;width:100%}.ssh-card .service-bottom{width:100%}
 @media(min-width:801px){.services{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
