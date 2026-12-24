@@ -1,0 +1,26 @@
+:root{color-scheme:dark;font-family:ui-monospace,"Cascadia Mono","Courier New",monospace;background:#03050d;color:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+button,a{-webkit-tap-highlight-color:transparent}
+.dream-stage{position:relative;width:100%;height:100vh;height:100dvh;isolation:isolate;overflow:hidden;touch-action:none;background:#0b1023;--drift-x:0px;--drift-y:0px;--night:0;--look-x:50%;--look-y:50%;--peek-opacity:0;--peek-image:url("/dreamland-night.png")}
+.dream-backdrop{position:absolute;inset:-2%;background-position:center;background-size:cover;background-repeat:no-repeat;transform:translate3d(var(--drift-x),var(--drift-y),0) scale(1.035);will-change:transform}
+.dream-day{background-image:url("/dreamland-world.png")}
+.dream-night{background-image:url("/dreamland-night.png");opacity:var(--night)}
+.dream-window{background-image:var(--peek-image);opacity:var(--peek-opacity);mask-image:radial-gradient(circle at var(--look-x) var(--look-y),#000 0%,#000b 7%,transparent 24%);-webkit-mask-image:radial-gradient(circle at var(--look-x) var(--look-y),#000 0%,#000b 7%,transparent 24%)}
+.gpu-ready .dream-window{visibility:hidden}
+.dream-stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,#03050b24 0px,#03050b24 1px,transparent 1px,transparent 4px);opacity:.48}
+.dream-stage.gpu-ready::after{opacity:.12}
+.dream-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#dreamWorld{opacity:0;transition:opacity .7s ease}
+.gpu-ready #dreamWorld{opacity:1}
+.dream-vignette{position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(180deg,#02040d73 0%,transparent 16%,transparent 67%,#02040db9 100%),radial-gradient(ellipse at center,transparent 62%,#02040d32 100%)}
+.dream-controls{position:absolute;z-index:5;top:max(20px,env(safe-area-inset-top));left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:16px}
+.dream-control{font:400 12px/1.2 ui-monospace,monospace;color:#fff;text-decoration:none;border:1px solid #d4d4f26c;background:#050713b5;backdrop-filter:blur(6px);border-radius:3px;padding:12px 13px;display:flex;align-items:center;gap:9px;cursor:pointer;min-height:44px;transition:background .2s,border-color .2s}
+.dream-control:hover{background:#0f1330ed;border-color:#f3dfff}
+.dream-control:focus-visible{outline:2px solid #f1dcff;outline-offset:4px}
+.dream-control span[aria-hidden]{font-size:15px}
+.dream-caption{position:absolute;z-index:4;bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px));left:max(24px,env(safe-area-inset-left));right:24px;pointer-events:none;text-shadow:-1px 0 #f3a3f277,1px 0 #82b8f677,0 2px 7px #000,0 0 18px #02040d}
+.dream-caption h1{font-family:ui-monospace,"Courier New",monospace;font-size:clamp(23px,3vw,38px);font-weight:400;line-height:1;letter-spacing:.1em;margin:0 0 8px;text-transform:lowercase;color:#fff}
+.dream-caption p{color:#fbf3ffbf;font-weight:400;font-size:12px;letter-spacing:.015em;margin:0;line-height:1.6}
+@media(max-width:600px){.dream-controls{left:14px;right:14px;top:max(14px,env(safe-area-inset-top))}.dream-control{padding:10px 12px}.dream-caption{left:18px;right:18px;bottom:max(22px,env(safe-area-inset-bottom))}.dream-caption h1{font-size:26px}.dream-caption p{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#dreamWorld,.dream-control{transition:none}}

@@ -7,5 +7,10 @@
 !lobby.html
 !lobby.css
 !lobby.js
+!dreamland.html
+!dreamland.css
+!dreamland.js
+!dreamland-world.png
+!dreamland-night.png
 !checks/
 !checks/*.test.mjs

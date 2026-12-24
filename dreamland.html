@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10151c">
+  <title>Dreamland · bisqwitt.dev</title>
+  <link rel="stylesheet" href="/dreamland.css">
+</head>
+<body>
+  <main id="dreamland" class="dream-stage" aria-label="Dreamland: interaktive Traumwelt">
+    <div class="dream-backdrop dream-day" aria-hidden="true"></div>
+    <div class="dream-backdrop dream-night" aria-hidden="true"></div>
+    <div class="dream-backdrop dream-window" aria-hidden="true"></div>
+    <canvas id="dreamWorld" aria-hidden="true"></canvas>
+    <div class="dream-vignette" aria-hidden="true"></div>
+    <header class="dream-controls">
+      <a class="dream-control leave" href="/" aria-label="Zurück zur Lobby"><span aria-hidden="true">←</span> Lobby</a>
+      <button class="dream-control" id="motionToggle" type="button" aria-pressed="false"><span id="motionIcon" aria-hidden="true">Ⅱ</span><span id="motionText">Pause</span></button>
+    </header>
+    <div class="dream-caption">
+      <h1>Dreamland</h1>
+      <p id="dreamHint">Bewege die Maus. Klicke, um tiefer zu träumen.</p>
+    </div>
+  </main>
+  <script type="module" src="/dreamland.js"></script>
+</body>
+</html>
+

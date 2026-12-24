@@ -15,6 +15,9 @@ const valid=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const equal=(a,b)=>timingSafeEqual(Buffer.from(digest(a)),Buffer.from(digest(b)));
 const validPassword=value=>typeof value==='string'&&value.length>=20&&value.length<=256&&value===value.trim()&&!/[\x00-\x1f\x7f-\x9f]/.test(value);
 const pages={'/':['lobby.html','text/html'],'/lobby.css':['lobby.css','text/css'],'/lobby.js':['lobby.js','text/javascript'],
+  '/dreamland':['dreamland.html','text/html'],'/dreamland.css':['dreamland.css','text/css'],
+  '/dreamland.js':['dreamland.js','text/javascript'],'/dreamland-world.png':['dreamland-world.png','image/png'],
+  '/dreamland-night.png':['dreamland-night.png','image/png'],
   '/terminal.js':['terminal.js','text/javascript'],
   '/vendor/xterm.js':['node_modules/@xterm/xterm/lib/xterm.js','text/javascript'],
   '/vendor/xterm.css':['node_modules/@xterm/xterm/css/xterm.css','text/css'],
@@ -100,9 +103,10 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
       }
       if(post)check(req.headers.origin===origin,'Ungültige Herkunft.',403);
       if(!post&&Object.hasOwn(pages,url.pathname)){
+        if(url.pathname==='/dreamland'&&!parentFor(req))return redirect(res,'/');
         const [file,type]=pages[url.pathname];
         if(file.startsWith('node_modules/')&&!fs.existsSync(new URL(file,import.meta.url)))return reply({error:'Terminal nicht installiert.'},404);
-        res.setHeader('Content-Type',type+'; charset=utf-8');
+        res.setHeader('Content-Type',type.startsWith('image/')?type:type+'; charset=utf-8');
         return res.end(fs.readFileSync(new URL(file,import.meta.url)));
       }
       if(!post&&url.pathname==='/session')return reply({authenticated:!!parentFor(req)});

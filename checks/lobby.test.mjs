@@ -25,7 +25,7 @@ export async function setup(t,terminal=null){
           const set=res.headers['set-cookie']?.[0];
           if(set){assert.match(set,/; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure/);assert.doesNotMatch(set,/Domain=/i);cookie=set.split(';')[0]}
           let data;try{data=JSON.parse(text)}catch{}
-          resolve({status:res.statusCode,location:res.headers.location,data,text});
+          resolve({status:res.statusCode,location:res.headers.location,contentType:res.headers['content-type'],data,text});
         });
       req.on('error',reject);req.end(body===undefined?undefined:JSON.stringify(body));
     });
@@ -40,6 +40,27 @@ export async function setup(t,terminal=null){
   return {call,upgrade,advance:ms=>time+=ms};
 }
 const service={authorization:'Bearer '+clientSecret,origin:''};
+
+test('Dreamland is linked from the lobby, requires a session and serves both original scenes',async t=>{
+  const {call}=await setup(t);
+  assert.match((await call('/')).text,/href="\/dreamland"/);
+  const locked=await call('/dreamland');
+  assert.equal(locked.status,303);assert.equal(locked.location,'/');
+  await call('/login',{code:passcode});
+  const dream=await call('/dreamland');
+  assert.equal(dream.status,200);assert.match(dream.text,/id="dreamWorld"/);
+  assert.match(dream.text,/id="motionToggle"/);
+  for(const route of ['/dreamland.js','/dreamland.css']){
+    assert.equal((await call(route)).status,200);
+  }
+  for(const route of ['/dreamland-world.png','/dreamland-night.png']){
+    const image=await call(route);
+    assert.equal(image.status,200);assert.equal(image.contentType,'image/png');
+    assert.ok(image.text.length>10000);
+  }
+  await call('/logout',{});
+  assert.equal((await call('/dreamland')).status,303);
+});
 
 test('independent lobby checks credentials, host and request origin',async t=>{
   const {call}=await setup(t);

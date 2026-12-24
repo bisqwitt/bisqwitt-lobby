@@ -111,3 +111,14 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
   .login-art,.workspace-art{display:none}
   .console-panel #terminalViewport{height:calc(100dvh - 76px);min-height:140px}
 }
+
+.dream-card.active{position:relative;isolation:isolate;overflow:hidden;background:#19182a;border-color:#72618e;padding:20px 14px 14px}
+.dream-card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#11152240,#111421ab 44%,#10101be8 100%),url("/dreamland-world.png") center/cover;transition:transform .6s ease,filter .35s ease}
+.dream-card.active:hover{background:#211a33;border-color:#cdb1f4}
+.dream-card:hover::before{transform:scale(1.055);filter:saturate(1.16)}
+.dream-card .dream-symbol{display:grid;place-items:center;width:36px;height:36px;background:#15162bc4;color:#f3ddff;border:1px solid #dfd2ff66;font:400 25px ui-monospace,monospace;box-shadow:0 0 24px #ad92ff40}
+.dream-card h3{color:#fff;text-shadow:0 2px 8px #0009}
+.dream-card p{color:#e5dcef}
+.dream-card.active .service-bottom{background:#e3caff;color:#19182a}
+.service.dream-card.active:hover .service-bottom{background:#f3ddff}
+@media(prefers-reduced-motion:reduce){.dream-card::before{transition:none}.dream-card:hover::before{transform:none}}
