@@ -46,3 +46,7 @@ Die Lobby enthält ein xterm.js-Terminal mit einer nativen SSH-PTY-Verbindung ü
 5. `BISQWITT_SSH_ENABLED=1` setzen und deployen. Bei unvollständiger SSH-Konfiguration bleibt die Lobby funktionsfähig und SSH deaktiviert. `npm install` erzeugt bei normalem Netzwerkzugriff die Lockdatei; Docker installiert die Abhängigkeiten vor den Tests.
 
 Erster Live-Test: bei allen drei Zielen `hostname`, `pwd` und `whoami` ausführen, das Terminal trennen und erneut verbinden. Zusätzlich Logout mit geöffnetem Terminal testen. Die SSH-Verbindung selbst wird in den Unit-Tests simuliert.
+
+## Monitoring
+
+Der Monitoring-Service wird aus `bisqwitt/bisqwitt-monitoring` als eigener Railway-Service bereitgestellt. Dieses Repository enthält lediglich die Verknüpfung im Lobby-Header und die zentrale SSO-Autorisierung. Die Variable `BISQWITT_MONITOR_SECRET` verweist auf `${{monitoring.BISQWITT_MONITOR_SECRET}}`. Auf die separate Monitoring-Implementierung wird beim Lobby-Build nicht zugegriffen.
