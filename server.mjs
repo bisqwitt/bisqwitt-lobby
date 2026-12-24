@@ -14,10 +14,13 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 const valid=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const equal=(a,b)=>timingSafeEqual(Buffer.from(digest(a)),Buffer.from(digest(b)));
 const validPassword=value=>typeof value==='string'&&value.length>=20&&value.length<=256&&value===value.trim()&&!/[\x00-\x1f\x7f-\x9f]/.test(value);
+const dreamlandEnabled=false;
 const pages={'/':['lobby.html','text/html'],'/lobby.css':['lobby.css','text/css'],'/lobby.js':['lobby.js','text/javascript'],
+  ...(dreamlandEnabled?{
   '/dreamland':['dreamland.html','text/html'],'/dreamland.css':['dreamland.css','text/css'],
   '/dreamland.js':['dreamland.js','text/javascript'],'/dreamland-world.png':['dreamland-world.png','image/png'],
   '/dreamland-night.png':['dreamland-night.png','image/png'],
+  }:{}),
   '/terminal.js':['terminal.js','text/javascript'],
   '/vendor/xterm.js':['node_modules/@xterm/xterm/lib/xterm.js','text/javascript'],
   '/vendor/xterm.css':['node_modules/@xterm/xterm/css/xterm.css','text/css'],

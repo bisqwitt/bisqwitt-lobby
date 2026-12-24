@@ -41,25 +41,15 @@ export async function setup(t,terminal=null){
 }
 const service={authorization:'Bearer '+clientSecret,origin:''};
 
-test('Dreamland is linked from the lobby, requires a session and serves both original scenes',async t=>{
+test('Dreamland is disabled in the lobby and its routes are unavailable even after login',async t=>{
   const {call}=await setup(t);
-  assert.match((await call('/')).text,/href="\/dreamland"/);
-  const locked=await call('/dreamland');
-  assert.equal(locked.status,303);assert.equal(locked.location,'/');
-  await call('/login',{code:passcode});
-  const dream=await call('/dreamland');
-  assert.equal(dream.status,200);assert.match(dream.text,/id="dreamWorld"/);
-  assert.match(dream.text,/id="motionToggle"/);
-  for(const route of ['/dreamland.js','/dreamland.css']){
-    assert.equal((await call(route)).status,200);
-  }
-  for(const route of ['/dreamland-world.png','/dreamland-night.png']){
-    const image=await call(route);
-    assert.equal(image.status,200);assert.equal(image.contentType,'image/png');
-    assert.ok(image.text.length>10000);
-  }
-  await call('/logout',{});
-  assert.equal((await call('/dreamland')).status,303);
+  const lobby=await call('/');
+  assert.equal(lobby.status,200);
+  assert.doesNotMatch(lobby.text.replace(/<!--[^]*?-->/g,''),/href="\/dreamland"/);
+  const routes=['/dreamland','/dreamland.html','/dreamland.js','/dreamland.css','/dreamland-world.png','/dreamland-night.png'];
+  for(const route of routes)assert.equal((await call(route)).status,404,route);
+  assert.equal((await call('/login',{code:passcode})).status,200);
+  for(const route of routes)assert.equal((await call(route)).status,404,route);
 });
 
 test('independent lobby checks credentials, host and request origin',async t=>{
