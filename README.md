@@ -50,3 +50,24 @@ Erster Live-Test: bei allen drei Zielen `hostname`, `pwd` und `whoami` ausführe
 ## Monitoring
 
 Der Monitoring-Service wird aus `bisqwitt/bisqwitt-monitoring` als eigener Railway-Service bereitgestellt. Dieses Repository enthält lediglich die Verknüpfung im Lobby-Header und die zentrale SSO-Autorisierung. Die Variable `BISQWITT_MONITOR_SECRET` verweist auf `${{monitoring.BISQWITT_MONITOR_SECRET}}`. Auf die separate Monitoring-Implementierung wird beim Lobby-Build nicht zugegriffen.
+
+## Analytics
+
+`https://bisqwitt.dev/analytics` zeigt die authentifizierten Aufrufe aller eingebundenen Web-Services. Der bestehende `BISQWITT_ACCESS_CODE` erhält automatisch die stabile ID und den Typ `bisqwitt` (Owner). Nur dieser Code darf Analytics und SSH sehen. Zusätzliche Codes können als private Railway-Variable `BISQWITT_ACCESS_CODES_JSON` konfiguriert werden. Beispielstruktur (Platzhalter durch eigenständige, starke Codes ersetzen):
+
+```json
+[{"id":"guest-1","type":"guest","code":"REPLACE_WITH_A_STRONG_CODE","services":["storage"]}]
+```
+
+Die explizite Dienstliste verhindert unbeabsichtigten Zugriff auf Codex, Monitoring und andere sensible Dienste. Innerhalb eines freigegebenen Dienstes gelten weiterhin dessen normale Berechtigungen; es handelt sich nicht um getrennte Datenkonten. IDs sind dauerhaft und dürfen nicht wiederverwendet werden.
+
+Analytics erfasst nur angemeldete Seitenaufrufe; API-, Health- und Asset-Aufrufe werden nicht gezählt. Geräteklasse, Betriebssystem und Browser sind aus dem User-Agent geschätzt. Land, Region und Stadt werden – sofern vom Proxy bereitgestellt – aus `CF-IPCountry`, `CF-Region` und `CF-IPCity` geschätzt. Ohne diese Header bleibt der Standort unbekannt. Keine IP-Adressen, Zugangscodes, Session-Cookies, URL-Querys oder Roh-User-Agents werden gespeichert. Die Daten sind maximal 90 Tage und auf 50'000 Aufrufe begrenzt.
+
+### Deployment / weitere Services
+
+- Lobby: Railway-Volume hinzufügen, z. B. Mount `/data`, und `ANALYTICS_DATA_DIR=/data/analytics` setzen (Schreibrechte für den Node-Prozess erforderlich). Ohne Volume bleibt Analytics flüchtig. Eine Replica verwenden.
+- Im Lobby-Service `BISQWITT_STORAGE_SSO_SECRET` auf das bereits im Storage-Service verwendete gleichnamige Secret verweisen lassen.
+- Buglab: in beiden Services ein neues, identisches, zufälliges `BISQWITT_BUGLAB_SSO_SECRET` (64 Hex-Zeichen) setzen und zuerst Lobby, dann Buglab deployen. Webanmeldung wird auf SSO umgestellt; Git-Zugang über `BUGLAB_GIT_TOKEN` bleibt unverändert. Ohne das Secret bleibt die alte Webanmeldung aktiv und Buglab liefert keine Analytics-Daten.
+- Lobby zuerst deployen, danach aktualisierte Codex Hub-, Storage-, Monitoring- und Buglab-Services. Die neue optionale `visit`-Eigenschaft in `/sso/session` ist abwärtskompatibel.
+- Weitere Services können mit `BISQWITT_SSO_CLIENTS_JSON` registriert werden: beispielsweise `[{"id":"example","origin":"https://example.bisqwitt.dev","secret":"<64 hex chars>","pages":["/","/dashboard"]}]`. Sie benötigen dieselbe serverseitige SSO-Integration und übermitteln `visit` ausschliesslich für echte Seitenaufrufe. Diese Liste ist kein automatischer Domain-Crawler.
+- Hinweis: Cloudflare muss die gewünschten Geo-Header an die Apps weitergeben. Geografische Angaben sind grobe, unverifizierte Schätzungen (VPNs, Proxys und manipulierte Header können sie verfälschen). Besucher im Login werden über die Analytics-Erfassung informiert.

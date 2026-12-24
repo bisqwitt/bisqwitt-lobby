@@ -1,8 +1,8 @@
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-const state=params.get('state'),monitoringClient=params.get('client')==='monitoring';
+const state=params.get('state'),client=params.get('client');
 let sshView;
-const continuation=/^[a-f0-9]{64}$/.test(state||'')?'/sso/authorize?state='+state+(monitoringClient?'&client=monitoring':''):null;
+const continuation=/^[a-f0-9]{64}$/.test(state||'')?'/sso/authorize?state='+state+(client?'&client='+encodeURIComponent(client):''):null;
 async function api(route,body){
   const response=await fetch(route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});
   const data=await response.json();
@@ -42,6 +42,7 @@ $('logout').addEventListener('click',async()=>{
 });
 $('openSsh').addEventListener('click',async()=>{
   show('ssh');
+  void api('/analytics/visit',{route:'/ssh'}).catch(()=>{});
   try{if(!sshView){const {createSshView}=await import('/terminal.js');sshView=createSshView(api,$)}await sshView.open()}
   catch{$('sshError').textContent='Terminal konnte nicht geladen werden.';$('sshError').hidden=false}
 });

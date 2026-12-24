@@ -14,3 +14,9 @@
 !dreamland-night.png
 !checks/
 !checks/*.test.mjs
+
+!analytics.mjs
+!analytics.html
+!analytics.css
+!analytics.js
+!start.sh
