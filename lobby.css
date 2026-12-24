@@ -86,3 +86,28 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
   .services{grid-template-columns:minmax(0,1fr);row-gap:32px}
   .service{gap:14px}
 }
+
+@media(max-width:800px){
+  .shell,main,.ssh-heading>div{min-width:0}
+  input,select{font-size:16px}
+  button,.quiet{min-height:44px}
+  .top{gap:8px}
+  .dashboard-intro{padding-block:28px}
+  .ssh-view{padding-top:12px}
+  .ssh-heading{margin:12px 0 20px;gap:10px}
+  .ssh-controls select{margin-bottom:16px;text-overflow:ellipsis}
+  .ssh-layout{gap:18px}
+  .console-bar{padding-inline:8px}
+  .console-panel #terminalViewport{padding:6px;height:clamp(180px,62dvh,560px);min-height:0}
+  .console-panel{scroll-margin-block:8px}
+  footer{margin-top:36px;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+}
+@media(max-width:360px){
+  .top .quiet{padding-inline:10px}
+  .shell{padding-inline:12px}
+}
+@media(max-height:480px) and (max-width:950px){
+  .login{padding-block:18px}
+  .login-art,.workspace-art{display:none}
+  .console-panel #terminalViewport{height:calc(100dvh - 76px);min-height:140px}
+}
