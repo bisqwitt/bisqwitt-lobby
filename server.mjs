@@ -6,6 +6,7 @@ import {createTerminals,sshSettings} from './terminal.mjs';
 
 export const publicHost='bisqwitt.dev';
 const hubOrigin='https://codex-hub.bisqwitt.dev';
+const monitoringOrigin='https://monitoring.bisqwitt.dev';
 const sessionAge=8*60*60;
 const ticketAge=60000;
 const sessionCookie='__Host-bisqwitt-session';
@@ -39,10 +40,11 @@ function getCookie(req,name){
   const value=values.length===1?values[0].slice(name.length+1):'';
   return valid(value)?value:null;
 }
-export function createLobby({passcode,clientSecret,online=true,clock=Date.now,terminal=null}){
+export function createLobby({passcode,clientSecret,online=true,clock=Date.now,terminal=null,monitoringSecret=null}){
   check(validPassword(passcode),'BISQWITT_ACCESS_CODE: 20 bis 256 Zeichen erforderlich.');
   check(valid(clientSecret),'BISQWITT_SSO_SECRET: 64 zufällige Hex-Zeichen erforderlich.');
   check(!equal(passcode,clientSecret),'SSO-Secret darf nicht dem Zugangscode entsprechen.');
+  const monitorAuthSecret=valid(monitoringSecret)&&!equal(monitoringSecret,clientSecret)&&!equal(monitoringSecret,passcode)?monitoringSecret:null;
   const central=new Map(),tickets=new Map(),grants=new Map(),limits=new Map(),sshTickets=new Map();
   const cookieName=online?sessionCookie:'bisqwitt-local';
   function cookie(res,value,age){
@@ -52,7 +54,7 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
     const now=clock();
     for(const [id,expiry] of central)if(expiry<=now){central.delete(id);terminal?.revoke(id)}
     for(const [id,ticket] of tickets)if(ticket.expiry<=now||!central.has(ticket.parent))tickets.delete(id);
-    for(const [id,parent] of grants)if(!central.has(parent))grants.delete(id);
+    for(const [id,grant] of grants)if(!central.has(grant.parent))grants.delete(id);
     for(const [id,entry] of limits)if(entry.until<=now)limits.delete(id);
     for(const [id,ticket] of sshTickets)if(ticket.expiry<=now||!central.has(ticket.parent))sshTickets.delete(id);
   }
@@ -87,20 +89,22 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
       // Server-to-server only, with a separate client credential (never sent to browsers).
       if(post&&['/sso/exchange','/sso/session','/sso/revoke'].includes(url.pathname)){
         const auth=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-        check(auth&&equal(auth,clientSecret),'Nicht autorisiert.',401);
+        const audience=auth&&equal(auth,clientSecret)?'hub':auth&&monitorAuthSecret&&equal(auth,monitorAuthSecret)?'monitoring':null;
+        check(audience,'Nicht autorisiert.',401);
         const body=await read(req);
         if(url.pathname==='/sso/exchange'){
           limit('exchange',120);
           check(valid(body.code)&&valid(body.verifier),'Ungültiges Ticket.',403);
           const code=digest(body.code),ticket=tickets.get(code);
-          check(ticket&&ticket.challenge===digest(body.verifier),'Ungültiges oder abgelaufenes Ticket.',403);
+          check(ticket&&ticket.audience===audience&&ticket.challenge===digest(body.verifier),'Ungültiges oder abgelaufenes Ticket.',403);
           tickets.delete(code);
           const grant=fresh();
-          grants.set(digest(grant),ticket.parent);
+          grants.set(digest(grant),{parent:ticket.parent,audience});
           return reply({grant,expiresAt:central.get(ticket.parent)});
         }
         check(valid(body.grant),'Ungültige Sitzung.',401);
-        const parent=grants.get(digest(body.grant));
+        const grant=grants.get(digest(body.grant));
+        const parent=grant?.audience===audience?grant.parent:null;
         if(url.pathname==='/sso/revoke'){revoke(parent);return reply({ok:true})}
         return reply({authenticated:!!parent});
       }
@@ -112,6 +116,7 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
         res.setHeader('Content-Type',type.startsWith('image/')?type:type+'; charset=utf-8');
         return res.end(fs.readFileSync(new URL(file,import.meta.url)));
       }
+      if(!post&&url.pathname==='/monitoring')return redirect(res,monitoringOrigin+'/');
       if(!post&&url.pathname==='/session')return reply({authenticated:!!parentFor(req)});
       if(url.pathname==='/ssh/targets'&&!post){
         check(parentFor(req),'Nicht angemeldet.',401);
@@ -143,14 +148,17 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
         return reply({ok:true});
       }
       if(!post&&url.pathname==='/sso/authorize'){
-        const state=url.searchParams.get('state');
+        const state=url.searchParams.get('state'),client=url.searchParams.get('client');
+        check(client===null||client==='monitoring','Unbekannter Dienst.',400);
+        const audience=client==='monitoring'?'monitoring':'hub';
+        check(audience==='hub'||monitorAuthSecret,'Monitoring noch nicht eingerichtet.',503);
         check(valid(state),'Ungültige Anmeldung.',400);
         const parent=parentFor(req);
-        if(!parent)return redirect(res,origin+'/?state='+state);
+        if(!parent)return redirect(res,origin+'/?state='+state+(audience==='monitoring'?'&client=monitoring':''));
         limit('sso:'+parent,60);
         const code=fresh();
-        tickets.set(digest(code),{parent,challenge:state,expiry:clock()+ticketAge});
-        return redirect(res,hubOrigin+'/sso/callback?code='+code+'&state='+state);
+        tickets.set(digest(code),{parent,audience,challenge:state,expiry:clock()+ticketAge});
+        return redirect(res,(audience==='monitoring'?monitoringOrigin:hubOrigin)+'/sso/callback?code='+code+'&state='+state);
       }
       return reply({error:'Unbekannter Pfad.'},404);
     }catch(error){return reply({error:error.status?error.message:'Interner Fehler.'},error.status||500)}
@@ -184,6 +192,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
       terminal=createTerminals({settings,WebSocketServer,Client,Sandbox});
     }
   }catch{console.error('SSH-Konfiguration ungültig. Terminal deaktiviert; Lobby bleibt verfügbar.')}
-  const server=createLobby({online,passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET,terminal});
+  const server=createLobby({online,monitoringSecret:process.env.BISQWITT_MONITOR_SECRET,passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET,terminal});
   server.listen(Number(process.env.PORT||8080),online?'::':'127.0.0.1',()=>console.log('Bisqwitt Hub bereit'));
 }

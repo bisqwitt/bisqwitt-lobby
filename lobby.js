@@ -1,7 +1,8 @@
 const $=id=>document.getElementById(id);
-const state=new URLSearchParams(location.search).get('state');
+const params=new URLSearchParams(location.search);
+const state=params.get('state'),monitoringClient=params.get('client')==='monitoring';
 let sshView;
-const continuation=/^[a-f0-9]{64}$/.test(state||'')?'/sso/authorize?state='+state:null;
+const continuation=/^[a-f0-9]{64}$/.test(state||'')?'/sso/authorize?state='+state+(monitoringClient?'&client=monitoring':''):null;
 async function api(route,body){
   const response=await fetch(route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});
   const data=await response.json();
@@ -11,7 +12,7 @@ async function api(route,body){
 function show(page){
   if(page!=='ssh')sshView?.disconnect();
   for(const id of ['loading','login','dashboard','ssh','connectionError'])$(id).hidden=id!==page;
-  $('logout').hidden=!['dashboard','ssh'].includes(page);
+  $('headerActions').hidden=!['dashboard','ssh'].includes(page);
 }
 function signedIn(){
   if(continuation){location.replace(continuation);return}

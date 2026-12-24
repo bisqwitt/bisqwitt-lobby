@@ -10,9 +10,9 @@ const clientSecret='c'.repeat(64);
 const origin='https://'+publicHost;
 const hash=value=>createHash('sha256').update(value).digest('hex');
 
-export async function setup(t,terminal=null){
+export async function setup(t,terminal=null,monitoringSecret=null){
   let time=Date.now();
-  const server=createLobby({passcode,clientSecret,clock:()=>time,terminal});
+  const server=createLobby({passcode,clientSecret,clock:()=>time,terminal,monitoringSecret});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(async()=>{server.close();await once(server,'close')});
   let cookie='';
@@ -50,6 +50,44 @@ test('Dreamland is disabled in the lobby and its routes are unavailable even aft
   for(const route of routes)assert.equal((await call(route)).status,404,route);
   assert.equal((await call('/login',{code:passcode})).status,200);
   for(const route of routes)assert.equal((await call(route)).status,404,route);
+});
+
+test('Monitoring header icon links to the dedicated domain and SSO tickets are client-bound',async t=>{
+  const monitorSecret='d'.repeat(64),monitorAuth={authorization:'Bearer '+monitorSecret,origin:''};
+  const {call}=await setup(t,null,monitorSecret);
+  const html=await call('/');
+  assert.match(html.text,/id="headerActions"[^>]*hidden/);
+  assert.match(html.text,/href="https:\/\/monitoring\.bisqwitt\.dev\/"[^>]*aria-label="Monitoring öffnen"/);
+  assert.doesNotMatch(html.text,/<h3>Sysdeck<\/h3>/);
+  assert.equal((await call('/monitoring')).location,'https://monitoring.bisqwitt.dev/');
+  const verifier=randomBytes(32).toString('hex'),state=hash(verifier);
+  const route='/sso/authorize?client=monitoring&state='+state;
+  assert.equal((await call(route)).location,origin+'/?state='+state+'&client=monitoring');
+  assert.equal((await call('/sso/authorize?client=evil&state='+state)).status,400);
+  await call('/login',{code:passcode});
+  const monitorTicket=new URL((await call(route)).location);
+  assert.equal(monitorTicket.origin,'https://monitoring.bisqwitt.dev');
+  const code=monitorTicket.searchParams.get('code');
+  assert.equal((await call('/sso/exchange',{code,verifier},service)).status,403);
+  const result=await call('/sso/exchange',{code,verifier},monitorAuth);
+  assert.equal(result.status,200);const {grant}=result.data;
+  assert.equal((await call('/sso/exchange',{code,verifier},monitorAuth)).status,403);
+  assert.equal((await call('/sso/session',{grant},service)).data.authenticated,false);
+  assert.equal((await call('/sso/session',{grant},monitorAuth)).data.authenticated,true);
+  const hubTicket=new URL((await call('/sso/authorize?state='+state)).location);
+  assert.equal((await call('/sso/exchange',{code:hubTicket.searchParams.get('code'),verifier},monitorAuth)).status,403);
+  const hubGrant=(await call('/sso/exchange',{code:hubTicket.searchParams.get('code'),verifier},service)).data.grant;
+  await call('/logout',{});
+  assert.equal((await call('/sso/session',{grant},monitorAuth)).data.authenticated,false);
+  assert.equal((await call('/sso/session',{grant:hubGrant},service)).data.authenticated,false);
+});
+test('Missing monitoring credentials do not affect the lobby or Codex authorization',async t=>{
+  const {call}=await setup(t);
+  await call('/login',{code:passcode});
+  const state=hash(randomBytes(32).toString('hex'));
+  assert.equal((await call('/sso/authorize?client=monitoring&state='+state)).status,503);
+  assert.equal((await call('/sso/authorize?state='+state)).status,303);
+  assert.equal((await call('/')).status,200);
 });
 
 test('independent lobby checks credentials, host and request origin',async t=>{

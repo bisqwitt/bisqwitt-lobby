@@ -122,3 +122,5 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
 .dream-card.active .service-bottom{background:#e3caff;color:#19182a}
 .service.dream-card.active:hover .service-bottom{background:#f3ddff}
 @media(prefers-reduced-motion:reduce){.dream-card::before{transition:none}.dream-card:hover::before{transform:none}}
+
+.header-actions{display:flex;align-items:center;gap:10px}.monitor-button{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--text)}.monitor-button:hover{background:var(--surface);border-color:var(--text)}.monitor-button:focus-visible{outline-offset:3px}@media(max-width:360px){.header-actions{gap:6px}}
