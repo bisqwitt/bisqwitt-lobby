@@ -1,124 +1,186 @@
 <!doctype html>
 <html lang="de">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<meta name="theme-color" content="#080808">
-<title>bisqwitt.dev</title>
-<link rel="stylesheet" href="/lobby.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#080808">
+  <title>bisqwitt.dev</title>
+  <link rel="stylesheet" href="/lobby.css">
 </head>
+
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <g id="orbits">
-        <ellipse id="orbit" rx="89" ry="23" transform="rotate(-32)"/>
-        <use href="#orbit" transform="rotate(3)"/>
-        <use href="#orbit" transform="rotate(6)"/>
-        <use href="#orbit" transform="rotate(9)"/>
-        <use href="#orbit" transform="rotate(12)"/>
-        <use href="#orbit" transform="rotate(15)"/>
-        <use href="#orbit" transform="rotate(18)"/>
-        <use href="#orbit" transform="rotate(21)"/>
-        <use href="#orbit" transform="rotate(24)"/>
-        <use href="#orbit" transform="rotate(27)"/>
-        <use href="#orbit" transform="rotate(30)"/>
-        <use href="#orbit" transform="rotate(33)"/>
-        <use href="#orbit" transform="rotate(36)"/>
-        <use href="#orbit" transform="rotate(39)"/>
-        <use href="#orbit" transform="rotate(42)"/>
-        <use href="#orbit" transform="rotate(45)"/>
-        <use href="#orbit" transform="rotate(48)"/>
-        <use href="#orbit" transform="rotate(51)"/>
-        <use href="#orbit" transform="rotate(54)"/>
-        <use href="#orbit" transform="rotate(57)"/>
-        <use href="#orbit" transform="rotate(60)"/>
-        <use href="#orbit" transform="rotate(63)"/>
-    </g>
-  </defs>
-</svg>
-<div class="shell">
-<header class="top">
-  <a class="identity" href="/" aria-label="bisqwitt.dev Startseite">bisqwitt<span class="domain">.dev</span></a>
-  <div id="headerActions" class="header-actions" hidden>
-    <a class="quiet monitor-button" href="https://monitoring.bisqwitt.dev/" aria-label="Monitoring öffnen" title="Monitoring öffnen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></a>
-    <a class="quiet" href="/analytics">Analytics</a>
-    <button id="logout" class="quiet">Abmelden</button>
-  </div>
-</header>
-<main>
-  <section id="loading" class="center" aria-live="polite"><p>Verbindung wird geprüft …</p></section>
-  <section id="login" class="login" hidden>
-    <form id="loginForm" class="login-card">
-      <svg class="login-art" viewBox="-100 -56 200 112" fill="none" stroke="currentColor" stroke-width=".6" aria-hidden="true"><use href="#orbits"/></svg>
-      <h1>bisqwitt<span class="domain">.dev</span></h1>
-      <p class="login-subtitle">Privater Arbeitsbereich</p>
-      <label for="code">Zugangscode</label>
-      <input type="password" id="code" autocomplete="current-password" required maxlength="256" placeholder="Zugangscode eingeben">
-      <button class="primary" type="submit">Anmelden <span aria-hidden="true">→</span></button>
-      <p id="loginError" role="alert" class="error" hidden></p>
-    </form>
-  </section>
-  <section id="dashboard" hidden>
-    <div class="intro dashboard-intro">
-      <div>
-        <h1>Dein Workspace.</h1>
-        <p>Wähle einen Dienst, um loszulegen.</p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="orbits">
+        <ellipse id="orbit" rx="89" ry="23" transform="rotate(-32)" />
+        <use href="#orbit" transform="rotate(3)" />
+        <use href="#orbit" transform="rotate(6)" />
+        <use href="#orbit" transform="rotate(9)" />
+        <use href="#orbit" transform="rotate(12)" />
+        <use href="#orbit" transform="rotate(15)" />
+        <use href="#orbit" transform="rotate(18)" />
+        <use href="#orbit" transform="rotate(21)" />
+        <use href="#orbit" transform="rotate(24)" />
+        <use href="#orbit" transform="rotate(27)" />
+        <use href="#orbit" transform="rotate(30)" />
+        <use href="#orbit" transform="rotate(33)" />
+        <use href="#orbit" transform="rotate(36)" />
+        <use href="#orbit" transform="rotate(39)" />
+        <use href="#orbit" transform="rotate(42)" />
+        <use href="#orbit" transform="rotate(45)" />
+        <use href="#orbit" transform="rotate(48)" />
+        <use href="#orbit" transform="rotate(51)" />
+        <use href="#orbit" transform="rotate(54)" />
+        <use href="#orbit" transform="rotate(57)" />
+        <use href="#orbit" transform="rotate(60)" />
+        <use href="#orbit" transform="rotate(63)" />
+      </g>
+    </defs>
+  </svg>
+  <div class="shell">
+    <header class="top">
+      <a class="identity" href="/" aria-label="bisqwitt.dev Startseite">bisqwitt<span class="domain">.dev</span></a>
+      <div id="headerActions" class="header-actions" hidden>
+        <a class="quiet monitor-button" href="https://monitoring.bisqwitt.dev/" aria-label="Monitoring öffnen"
+          title="Monitoring öffnen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h4l3-7 4 14 3-7h4" />
+          </svg></a>
+        <a class="quiet" href="/analytics">Analytics</a>
+        <button id="logout" class="quiet">Abmelden</button>
       </div>
-      <svg class="workspace-art" viewBox="-100 -56 200 112" fill="none" stroke="currentColor" stroke-width=".6" aria-hidden="true"><use href="#orbits"/></svg>
-    </div>
-    <h2 class="section-title">Dienste</h2>
-    <div class="services">
-      <article class="service">
-        <div class="service-top"><span class="symbol device" aria-hidden="true">⌘</span><span class="status">Geplant</span></div>
-        <div><h3>Gerätezugriff</h3><p>Home-PC und Laptop aufwecken und verwalten.</p></div>
-        <span class="service-bottom muted">Noch nicht eingerichtet</span>
-      </article>
-      <a class="service active" href="https://codex-hub.bisqwitt.dev/">
-        <div class="service-top"><span class="symbol" aria-hidden="true">&gt;_</span><span class="status available"><i></i> Verfügbar</span></div>
-        <div><h3>Codex Hub</h3><p>Mit Codex an Projekten arbeiten und Aufgaben automatisieren.</p></div>
-        <span class="service-bottom">Öffnen <span aria-hidden="true">↗</span></span>
-      </a>
-      <a class="service active" href="https://storage.bisqwitt.dev/">
-        <div class="service-top"><span class="symbol" aria-hidden="true">☁</span><span class="status">Cloud</span></div>
-        <div><h3>Cloud-Speicher</h3><p>Persönliche Dateien zentral ablegen und abrufen.</p></div>
-        <span class="service-bottom">Öffnen <span aria-hidden="true">→</span></span>
-      </a>
-      <button type="button" class="service active ssh-card" id="openSsh">
-        <div class="service-top"><span class="symbol" aria-hidden="true">$_</span><span class="status">Railway</span></div>
-        <div><h3>SSH Terminal</h3><p>Direkter Konsolenzugriff auf deine Services und die Codex-Sandbox.</p></div>
-        <span class="service-bottom">Öffnen <span aria-hidden="true">→</span></span>
-      </button>
-      <!-- Dreamland temporarily disabled. Restore this card and enable dreamlandEnabled in server.mjs to bring it back.
+    </header>
+    <main>
+      <section id="loading" class="center" aria-live="polite">
+        <p>Verbindung wird geprüft …</p>
+      </section>
+      <section id="login" class="login" hidden>
+        <form id="loginForm" class="login-card">
+          <svg class="login-art" viewBox="-100 -56 200 112" fill="none" stroke="currentColor" stroke-width=".6"
+            aria-hidden="true">
+            <use href="#orbits" />
+          </svg>
+          <h1>bisqwitt<span class="domain">.dev</span></h1>
+          <p class="login-subtitle">Privater Arbeitsbereich</p>
+          <label for="code">Zugangscode</label>
+          <input type="password" id="code" autocomplete="current-password" required maxlength="256"
+            placeholder="Zugangscode eingeben">
+          <button class="primary" type="submit">Anmelden <span aria-hidden="true">→</span></button>
+          <p id="loginError" role="alert" class="error" hidden></p>
+        </form>
+      </section>
+      <section id="dashboard" hidden>
+        <div class="intro dashboard-intro">
+          <div>
+            <h1>Dein Workspace.</h1>
+            <p>Wähle einen Dienst, um loszulegen.</p>
+          </div>
+          <svg class="workspace-art" viewBox="-100 -56 200 112" fill="none" stroke="currentColor" stroke-width=".6"
+            aria-hidden="true">
+            <use href="#orbits" />
+          </svg>
+        </div>
+        <h2 class="section-title">Dienste</h2>
+        <div class="services">
+          <article class="service">
+            <div class="service-top"><span class="symbol device" aria-hidden="true">⌘</span><span
+                class="status">Geplant</span></div>
+            <div>
+              <h3>Gerätezugriff</h3>
+              <p>Home-PC und Laptop aufwecken und verwalten.</p>
+            </div>
+            <span class="service-bottom muted">Noch nicht eingerichtet</span>
+          </article>
+          <a class="service active" href="https://codex-hub.bisqwitt.dev/">
+            <div class="service-top"><span class="symbol" aria-hidden="true">&gt;_</span><span
+                class="status available"><i></i> Verfügbar</span></div>
+            <div>
+              <h3>Codex Hub</h3>
+              <p>Mit Codex an Projekten arbeiten und Aufgaben automatisieren.</p>
+            </div>
+            <span class="service-bottom">Öffnen <span aria-hidden="true">↗</span></span>
+          </a>
+          <a class="service active" href="https://storage.bisqwitt.dev/">
+            <div class="service-top"><span class="symbol" aria-hidden="true">☁</span><span class="status">Cloud</span>
+            </div>
+            <div>
+              <h3>Cloud-Speicher</h3>
+              <p>Persönliche Dateien zentral ablegen und abrufen.</p>
+            </div>
+            <span class="service-bottom">Öffnen <span aria-hidden="true">→</span></span>
+          </a>
+          <button type="button" class="service active ssh-card" id="openSsh">
+            <div class="service-top"><span class="symbol" aria-hidden="true">$_</span><span
+                class="status">Railway</span></div>
+            <div>
+              <h3>SSH Terminal</h3>
+              <p>Direkter Konsolenzugriff auf deine Services und die Codex-Sandbox.</p>
+            </div>
+            <span class="service-bottom">Öffnen <span aria-hidden="true">→</span></span>
+          </button>
+          <!-- Dreamland temporarily disabled. Restore this card and enable dreamlandEnabled in server.mjs to bring it back.
       <a class="service active dream-card" href="/dreamland">
         <div class="service-top"><span class="symbol dream-symbol" aria-hidden="true">◉</span></div>
         <div><h3>Dreamland</h3><p>Ein Ort zwischen Erinnerung und Traum.</p></div>
         <span class="service-bottom">Betreten <span aria-hidden="true">→</span></span>
       </a>
       -->
-    </div>
-    <p id="dashboardError" role="alert" class="error" hidden></p>
-  </section>
-  <section id="ssh" class="ssh-view" hidden>
-    <button class="quiet back" type="button" id="backToHub">← Workspace</button>
-    <div class="ssh-heading"><div><h1>SSH <em>Terminal</em></h1><p>Interaktiver Zugriff auf deine Railway-Umgebungen.</p></div><span id="sshStatus" class="ssh-status" role="status">Getrennt</span></div>
-    <div class="ssh-layout">
-      <form class="ssh-controls" id="sshForm">
-        <label for="sshTarget">Ziel</label>
-        <select id="sshTarget" required></select>
-        <label for="sshCode">Zugangscode bestätigen</label>
-        <input id="sshCode" type="password" autocomplete="current-password" required maxlength="256" placeholder="Zugangscode">
-        <button class="primary" id="sshConnect" type="submit" disabled>Verbinden <span aria-hidden="true">→</span></button>
-        <button class="quiet" id="sshDisconnect" type="button" disabled>Trennen</button>
-        <p class="ssh-note">Befehle werden direkt im ausgewählten Ziel ausgeführt. Die Sitzung endet nach 10 Minuten ohne Eingabe, spätestens nach 30 Minuten.</p>
-        <p id="sshError" role="alert" class="error" hidden></p>
-      </form>
-      <div class="console-panel"><div class="console-bar"><span class="console-dot"></span><span id="consoleTitle">Railway Shell</span><button class="quiet console-interrupt" type="button" id="sshInterrupt" disabled>Ctrl+C</button></div><div id="terminalViewport"><div id="terminalPlaceholder"><span aria-hidden="true">$_</span><p>Wähle ein Ziel und verbinde dich.</p></div></div></div>
-    </div>
-  </section>
-  <section id="connectionError" class="center" hidden><p>Verbindung fehlgeschlagen.</p><button id="retry" class="quiet">Erneut versuchen</button></section>
-</main>
-<footer>bisqwitt.dev <span>Privater Arbeitsbereich</span></footer>
-</div>
-<script type="module" src="/lobby.js"></script>
+        </div>
+        <h2 class="section-title">Projekte</h2>
+        <div class="services">
+          <a class="service active" href="https://buglab.bisqwitt.dev/">
+            <div class="service-top"><span class="symbol" aria-hidden="true">&gt;_</span><span class="status available"><i></i>
+                Verfügbar</span></div>
+            <div>
+              <h3>BugLab</h3>
+              <p>Bugs Generieren und Tickets lösen.</p>
+            </div>
+            <span class="service-bottom">Öffnen <span aria-hidden="true">↗</span></span>
+          </a>
+        <p id="dashboardError" role="alert" class="error" hidden></p>
+      </section>
+      <section id="ssh" class="ssh-view" hidden>
+        <button class="quiet back" type="button" id="backToHub">← Workspace</button>
+        <div class="ssh-heading">
+          <div>
+            <h1>SSH <em>Terminal</em></h1>
+            <p>Interaktiver Zugriff auf deine Railway-Umgebungen.</p>
+          </div><span id="sshStatus" class="ssh-status" role="status">Getrennt</span>
+        </div>
+        <div class="ssh-layout">
+          <form class="ssh-controls" id="sshForm">
+            <label for="sshTarget">Ziel</label>
+            <select id="sshTarget" required></select>
+            <label for="sshCode">Zugangscode bestätigen</label>
+            <input id="sshCode" type="password" autocomplete="current-password" required maxlength="256"
+              placeholder="Zugangscode">
+            <button class="primary" id="sshConnect" type="submit" disabled>Verbinden <span
+                aria-hidden="true">→</span></button>
+            <button class="quiet" id="sshDisconnect" type="button" disabled>Trennen</button>
+            <p class="ssh-note">Befehle werden direkt im ausgewählten Ziel ausgeführt. Die Sitzung endet nach 10 Minuten
+              ohne Eingabe, spätestens nach 30 Minuten.</p>
+            <p id="sshError" role="alert" class="error" hidden></p>
+          </form>
+          <div class="console-panel">
+            <div class="console-bar"><span class="console-dot"></span><span id="consoleTitle">Railway
+                Shell</span><button class="quiet console-interrupt" type="button" id="sshInterrupt"
+                disabled>Ctrl+C</button></div>
+            <div id="terminalViewport">
+              <div id="terminalPlaceholder"><span aria-hidden="true">$_</span>
+                <p>Wähle ein Ziel und verbinde dich.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="connectionError" class="center" hidden>
+        <p>Verbindung fehlgeschlagen.</p><button id="retry" class="quiet">Erneut versuchen</button>
+      </section>
+    </main>
+    <footer>bisqwitt.dev <span>Privater Arbeitsbereich</span></footer>
+  </div>
+  <script type="module" src="/lobby.js"></script>
 </body>
+
 </html>
