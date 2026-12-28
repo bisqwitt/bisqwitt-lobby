@@ -131,14 +131,13 @@ function mountArtwork(canvas){
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
 
 
-// Each link pulls the horizon towards a different point in the landscape.
-function mountHorizon(canvas){
+function mountStars(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
-  let w,h,frame,last=0,t=0,x=.5,y=.4,mx=.5,my=.4,focus=.5,energy=0;
-  let active=-1,sky;
+  let w,h,frame,last=0,t=0,x=0,y=0,mx=0,my=0,stars=[],shade;
+  const light=links.map(()=>0);
   function schedule(){
     if(!frame&&w&&h&&!document.hidden)frame=requestAnimationFrame(draw);
   }
@@ -146,72 +145,61 @@ function mountHorizon(canvas){
     frame=0;
     if(!w||!h||document.hidden)return;
     const still=reduced.matches;
-    if(!still&&now-last<32){schedule();return}
-    const dt=Math.min(60,now-last);last=now;
-    const ease=still?1:1-Math.exp(-dt/230);
-    if(!still)t+=dt*.00034;
-    x+=(mx-x)*ease;y+=(my-y)*ease;
-    focus+=((active<0?.5:(active+.5)/4)-focus)*ease;
-    energy+=((active<0?0:1)-energy)*ease;
-    const mobile=w<=760,unit=Math.min(w,h),level=mobile?.29:.37;
-    const cx=w*(.5+(x-.5)*.08+(focus-.5)*.48);
-    const cy=h*level+unit*((y-.4)*.055+.012*Math.sin(t));
-    const r=unit*(mobile?.21:.155)*(1+energy*.13);
-    ctx.fillStyle='#06080e';ctx.fillRect(0,0,w,h);
-    const halo=ctx.createRadialGradient(cx,cy,r*.93,cx,cy,r*3.5);
-    for(const [at,color] of [[0,'#fff9eb'],[.04,'#a3d9ff'],[.12,'#507fc6'],[.33,'#223d75'],[1,'#06080e00']])halo.addColorStop(at,color);
-    ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#d5eaff';
-    for(const [u,v,a] of sky){
-      ctx.globalAlpha=a;ctx.fillRect(u*w+(x-.5)*a*22,v*h,1.2,1.2);
-    }
+    if(!still&&now-last<40){schedule();return}
+    const dt=Math.min(80,now-last);last=now;
+    if(!still)t+=dt*.001;
+    const ease=still?1:1-Math.exp(-dt/310);
+    x+=((still?0:mx)-x)*ease;
+    y+=((still?0:my)-y)*ease;
+    const active=links.findIndex(link=>link.matches(':hover,:focus-visible'));
+    for(let i=0;i<links.length;i++)light[i]+=((i===active?1:0)-light[i])*ease;
     ctx.globalAlpha=1;
-    const disc=ctx.createLinearGradient(cx,cy-r,cx,cy+r);
-    disc.addColorStop(0,'#06080e');disc.addColorStop(.64,'#101932');disc.addColorStop(1,'#44669b');
-    ctx.fillStyle=disc;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#edfaff';ctx.lineWidth=1.3;ctx.stroke();
-    const rows=mobile?48:78;
-    for(let i=0;i<rows;i++){
-      const q=i/rows;
-      ctx.beginPath();
-      for(let j=0;j<=240;j++){
-        const u=j/240,d=u-focus;
-        const wave=.061*Math.sin(8*u+q*4+t*.68)+.034*Math.cos(13*u-q*5-t*.44)+.017*Math.sin(21*u+q*3+t);
-        const crest=energy*.13*Math.exp(-d*d*32)*Math.cos(8*q-t);
-        const ripple=.047*Math.exp(-45*(u-x)**2)*Math.sin(9*q+y*7);
-        const z=(level+(mobile?.085:.11)+q*.32)*h+unit*(wave+ripple-crest+.08*Math.cos(5*(u-.5)+q*3));
-        ctx.lineTo(u*w,z);
-      }
-      ctx.strokeStyle='rgba(161,206,255,'+(.12+.47*(1-q)**3)+')';
-      ctx.lineWidth=.85;ctx.stroke();
-      ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fillStyle='#0a1120';ctx.fill();
-    }
-    const shade=ctx.createLinearGradient(0,h*(mobile?.35:.55),0,h*(mobile?.62:.84));
-    shade.addColorStop(0,'#06080e00');shade.addColorStop(1,'#06080e');
     ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+    for(const star of stars){
+      const {u,v,z,phase,r,color}=star;
+      const glow=light[star.group]||0;
+      const sx=u*w+x*z*40,sy=v*h+y*z*30;
+      ctx.fillStyle=color;
+      ctx.globalAlpha=Math.min(1,.17+.65*z+.12*Math.sin(t*(.45+z)+phase)+glow*.42);
+      const radius=r*(1+.5*glow);
+      ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.fill();
+      if(z>.94){
+        ctx.globalAlpha*=.12;
+        ctx.beginPath();ctx.arc(sx,sy,radius*2.6,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha*=.4;
+        ctx.beginPath();ctx.arc(sx,sy,radius*5,0,Math.PI*2);ctx.fill();
+      }
+    }
     if(!still)schedule();
   }
-  sky=Array.from({length:380},()=>[Math.random(),Math.random()*.68,Math.random()*.65]);
   new ResizeObserver(()=>{
     w=canvas.clientWidth;h=canvas.clientHeight;
+    cancelAnimationFrame(frame);frame=0;
+    if(!w||!h)return;
     const ratio=Math.min(devicePixelRatio,2);
     canvas.width=w*ratio;canvas.height=h*ratio;
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    cancelAnimationFrame(frame);last=0;draw(Math.max(32,performance.now()));
+    shade=ctx.createLinearGradient(0,0,0,h);
+    shade.addColorStop(0,'#06080e');shade.addColorStop(.42,'#0b1121');shade.addColorStop(1,'#06080e');
+    let seed=719;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    stars=Array.from({length:Math.min(2400,Math.ceil(w*h/970))},()=>{
+      const u=random()*1.12-.06,v=random(),z=random()**2;
+      const fade=Math.min(1,v*9,Math.max(.13,((w<=760?.65:.9)-v)*4));
+      return {u,v,z:z*fade,phase:random()*Math.PI*2,r:(.45+z*.96)*Math.sqrt(fade),
+        group:Math.floor(u*links.length),color:random()<.35?'#afd5ff':'#f4f7ff'};
+    });
+    last=0;draw(Math.max(40,performance.now()));
   }).observe(canvas);
-  function select(){
-    active=links.findIndex(link=>link.matches(':hover,:focus-visible'));
-    schedule();
-  }
   for(const link of links){
-    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,()=>queueMicrotask(select));
+    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,schedule);
   }
   window.addEventListener('pointermove',e=>{
     if(reduced.matches||!w||!h)return;
-    mx=e.clientX/w;my=e.clientY/h;
+    mx=e.clientX/w-.5;my=e.clientY/h-.5;
   });
-  document.addEventListener('pointerleave',()=>{mx=.5;my=.4});
+  document.addEventListener('pointerleave',()=>{mx=my=0});
   reduced.addEventListener('change',schedule);
   document.addEventListener('visibilitychange',schedule);
 }
-mountHorizon($('sculpture'));
+mountStars($('sculpture'));
