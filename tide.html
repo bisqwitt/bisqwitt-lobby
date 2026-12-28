@@ -10,16 +10,22 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 header,nav{position:fixed;display:flex;align-items:center;justify-content:space-between;left:4%;right:4%;pointer-events:none}
 header{top:4%;gap:16px}header div{display:flex;gap:2.4vw}
 button,a{pointer-events:auto;color:inherit;background:none;border:0;text-decoration:none;padding:0;font:inherit;cursor:pointer;text-shadow:0 2px 9px #06182e}
-button:hover,a:hover,button:focus-visible,a:focus-visible{color:#ffbd8e}
+button:hover,a:hover,button:focus-visible,a:focus-visible{color:var(--accent,#ffbd8e)}
 #home{font-size:clamp(21px,2.3vw,40px);letter-spacing:-.05em}
 nav{bottom:15%;left:5%;right:5%;font-size:clamp(23px,2.8vw,58px);letter-spacing:-.04em}
 nav>*{display:flex;gap:.42em;align-items:center;border-bottom:1px solid #ffefceaa;padding:0 0 .34em;transition:transform .4s,color .35s}
 nav>*:after{content:'\2197';font: .66em system-ui;transition:transform .35s}
 nav>*:is(:hover,:focus-visible){transform:translateY(-6px)}
 nav>*:is(:hover,:focus-visible):after{transform:translate(4px,-4px)}
-output{position:fixed;bottom:4%;width:100%;text-align:center;font:13px system-ui;pointer-events:none}
+output{position:fixed;bottom:8%;width:100%;text-align:center;font:13px system-ui;pointer-events:none}
 @media(max-width:720px){header{font-size:13px;flex-wrap:wrap;top:22px}header div{gap:13px}nav{display:grid;grid-template-columns:auto auto;gap:24px 6px;bottom:12%;font-size:clamp(17px,4.65vw,28px)}nav>*{justify-content:space-between}}
 @media(prefers-reduced-motion:reduce){nav>*,nav>*:after{transition:none}}
+#tones{position:fixed;bottom:2%;left:50%;transform:translateX(-50%);display:flex;align-items:center;border-radius:32px;background:#0004;padding:0 8px}
+#tones button{display:grid;place-items:center;width:40px;height:42px;border-radius:50%}
+#tones span{width:19px;height:19px;border-radius:50%;background:var(--sample);box-shadow:0 0 0 1px #ffffff38}
+#tones button[aria-pressed=true] span,#tones button:hover span{outline:1px solid white;outline-offset:4px}
+#tones button:is(:hover,:focus-visible)::after{content:attr(aria-label);position:absolute;bottom:100%;background:#050911ee;padding:5px 10px;border-radius:6px;font:13px system-ui;white-space:nowrap;color:white}
+@media(max-height:530px){nav{bottom:23%}#tones{bottom:1%}}
 </style>
 <canvas aria-hidden="true"></canvas>
 <header><button id="home">bisqwitt.dev</button><div>
@@ -32,6 +38,7 @@ output{position:fixed;bottom:4%;width:100%;text-align:center;font:13px system-ui
 <button id="ssh">SSH Terminal</button>
 <a href="https://buglab.bisqwitt.dev/">BugLab</a>
 </nav>
+<div id="tones" role="group" aria-label="Farbpalette"></div>
 <output></output>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -42,7 +49,7 @@ let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5;
 // to account for the viewing angle over the lake.
 let water;
 function lake(width,height){
- const cell=Math.max(4,width/380,height/240);
+ const cell=Math.max(4,width/300,height/180);
  const cols=Math.ceil(width/cell)+4,rows=Math.ceil(height*2/cell)+4;
  const field=new Float32Array(cols*rows),velocity=field.slice(),drag=field.slice();
  let elapsed=0;
@@ -88,31 +95,85 @@ function lake(width,height){
  }
  return {field,cols,cell,advance,stroke};
 }
-let trail=null,background;
+const palettes={
+ 'Abendgold':'091828 12344b 071d32 030b19 5690b1 80cee3 bbf7ff ed936e ffbe80 fff4ce',
+ 'Mondlicht':'101323 2c3850 142034 060914 66748e b1cbdf e2fbff 99b8dd d5eaff ffffff',
+ 'Jade':'031818 0b403c 042621 010f12 288778 52caa4 c3ffe3 7bd9ba b1f3cc ffebbc',
+ 'Sakura':'1c102a 452541 260f29 100817 915a81 d795b5 fbe6ff ff82a1 ffafad fff0dc',
+ 'Polarlicht':'070f21 172456 121532 050819 595cc5 998bff cbcaff 22c4bf 5bf7dc d3fff1',
+ 'Kupfer':'1c0e0c 4b221e 28130f 0c0706 974433 d88656 ffdabb ff7630 ffb044 fff2bf'
+};
+let theme='Abendgold';
+try{const saved=localStorage.getItem('tide.palette');if(Object.hasOwn(palettes,saved))theme=saved}catch{}
+const tones=document.querySelector('#tones');
+for(const [name,hex] of Object.entries(palettes)){
+ const btn=document.createElement('button'),sample=document.createElement('span');
+ const colors=hex.split(' ');
+ btn.setAttribute('aria-label',name);
+ sample.style.setProperty('--sample','linear-gradient(135deg,#'+colors[8]+' 45%,#'+colors[4]+' 48%)');
+ btn.append(sample);tones.append(btn);
+ btn.onclick=()=>{
+   theme=name;
+   try{localStorage.setItem('tide.palette',name)}catch{}
+   prepare();paint(performance.now(),true);
+ };
+}
+let trail=null,background,ratio,unit,budget=17500,slow=0;
+let buffer,pixels,base,tiles;
+// Rasterise the six symbols once and retain only the inked pixels.
+function prepare(){
+ const colors=palettes[theme].split(' ').map(c=>'#'+c);
+ document.body.style.setProperty('--accent',colors[8]);
+ for(const btn of tones.children)btn.setAttribute('aria-pressed',String(btn.getAttribute('aria-label')===theme));
+ background=ctx.createLinearGradient(0,0,0,H);
+ [0,.35,.7,1].forEach((at,i)=>background.addColorStop(at,colors[i]));
+ ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
+ buffer=ctx.getImageData(0,0,canvas.width,canvas.height);
+ pixels=new Uint32Array(buffer.data.buffer);base=pixels.slice();
+ S=Math.max(7,Math.sqrt(W*H/budget));D=S*.64;
+ unit=Math.ceil(S*ratio*1.5);
+ const atlas=document.createElement('canvas');
+ atlas.width=unit;atlas.height=unit;
+ const ink=atlas.getContext('2d',{willReadFrequently:true});
+ ink.textAlign='center';ink.textBaseline='middle';ink.font=S*ratio+'px Consolas,monospace';
+ tiles=Array.from('.-~=+#',glyph=>{
+   ink.clearRect(0,0,unit,unit);ink.fillText(glyph,unit/2,unit/2);
+   const data=ink.getImageData(0,0,unit,unit).data;
+   const offsets=[],weights=[];
+   for(let i=0;i<unit*unit;i++){
+     if(data[4*i+3]<6)continue;
+     offsets.push(Math.floor(i/unit)*canvas.width+i%unit);
+     weights.push(data[4*i+3]);
+   }
+   return {offsets:Int32Array.from(offsets),weights:Uint8Array.from(weights)};
+ });
+ for(const tile of tiles)tile.colors=colors.slice(4).map(hex=>{
+   const n=parseInt(hex.slice(1),16);
+   return (n>>16)| (n&65280) | ((n&255)<<16);
+ });
+}
 function resize(){
  W=innerWidth;H=innerHeight;
- const ratio=Math.min(2,devicePixelRatio);
+ ratio=Math.max(1,Math.min(1.6,devicePixelRatio,Math.sqrt(3600000/(W*H))));
  canvas.width=W*ratio;canvas.height=H*ratio;
  ctx.setTransform(ratio,0,0,ratio,0,0);
- S=Math.max(7,Math.sqrt(W*H/32000));D=S*.64;
- ctx.font=S+'px Consolas,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
- water=lake(W,H);trail=null;
- background=ctx.createLinearGradient(0,0,0,H);
- background.addColorStop(0,'#091828');background.addColorStop(.35,'#12344b');
- background.addColorStop(.7,'#071d32');background.addColorStop(1,'#030b19');
+ water=lake(W,H);trail=null;prepare();
  paint(performance.now(),true);
 }
 function paint(now,force=false){
  cancelAnimationFrame(frame);
  const still=reduce.matches;
  if(!still)frame=requestAnimationFrame(paint);
- if(!force&&now-last<31)return;
+ if(!force&&now-last<15)return;
+ const began=performance.now();
  const dt=Math.min(.065,(now-last)/1000);last=now;
  if(!still){T+=dt;water.advance(dt)}
  const ease=1-exp(-dt*3);
  x+=(px-x)*ease;y+=(py-y)*ease;
  const {field,cols,cell}=water;
- ctx.globalAlpha=1;ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
+ pixels.set(base);
+ const scatter=still?0:Math.max(0,1-T/1.45)**3;
+ const stride=canvas.width;
  const center=W*(.53+.06*(x-.5));
  for(let j=0;j*S<H;j++){
    const Y=(j+.5)*S,v=Y/H;
@@ -120,7 +181,7 @@ function paint(now,force=false){
    const row=(2+Math.round(Y*2/cell))*cols;
    const width=W*(.065+.12*v);
    const drift=sin(z*23-T*.7)+.5*cos(z*47+T*1.1);
-   const fade=.35+.65*sin(v*Math.PI);
+   const attenuation=exp(-v*1.9),fade=.35+.65*sin(v*Math.PI);
    for(let i=0;i*D<W;i++){
      const X=(i+.5)*D,u=X/W,k=row+2+Math.round(X/cell);
      const sx=Math.tanh((field[k+1]-field[k-1])*.72);
@@ -132,22 +193,38 @@ function paint(now,force=false){
      const c=sin(z*131+u*65+T*1.41+a*2+b);
      const slope=.49*a+.29*b+.22*c+sy*.95;
      const r=(X-center)/width+.33*drift+.7*b+.35*c+sx*1.8;
-     const reflection=exp(-r*r)*exp(-v*1.9);
+     const reflection=exp(-r*r)*attenuation;
      const glow=reflection*Math.max(0,.53+slope*1.21+c*.22);
      const white=Math.max(0,slope*.46+.12+crest*.32);
      const light=glow+white;
-     ctx.fillStyle=glow>.62?'#fff4ce':glow>.25?'#ffbe80':glow>.095?'#ed936e':crest>.28?'#bbf7ff':white>.37?'#80cee3':'#5690b1';
-     ctx.globalAlpha=Math.min(1,(.11+light*.82+crest*.3)*fade);
-     const glyph=light>1.2?'#':light>.89?'+':light>.68?'=':light>.43?'~':light>.23?'-':'.';
-     const scatter=still?0:Math.max(0,1-T/1.45)**3;
-     ctx.fillText(glyph,X+scatter*W*.18*sin(i*5+j),Y+S*(.32*slope+.6*height)+scatter*H*.24*cos(j*8+i));
+     const ink=glow>.62?5:glow>.25?4:glow>.095?3:crest>.28?2:white>.37?1:0;
+     const alpha=Math.min(1,(.11+light*.82+crest*.3)*fade);
+     const glyph=light>1.2?5:light>.89?4:light>.68?3:light>.43?2:light>.23?1:0;
+     const dx=scatter?scatter*W*.18*sin(i*5+j):0;
+     const dy=scatter?scatter*H*.24*cos(j*8+i):0;
+     const left=Math.round((X+dx)*ratio-unit/2);
+     const top=Math.round((Y+S*(.32*slope+.6*height)+dy)*ratio-unit/2);
+     if(left<0||left+unit>stride||top<0||top+unit>canvas.height)continue;
+     const tile=tiles[glyph],fg=tile.colors[ink],start=top*stride+left;
+     const rb=fg&0xff00ff,green=fg&0xff00;
+     for(let m=0;m<tile.offsets.length;m++){
+       const pos=start+tile.offsets[m],bg=pixels[pos],a=(tile.weights[m]*alpha)|0;
+       const mixRB=(rb*a+(bg&0xff00ff)*(256-a))>>>8;
+       const mixG=(green*a+(bg&0xff00)*(256-a))>>>8;
+       pixels[pos]=0xff000000|(mixRB&0xff00ff)|(mixG&0xff00);
+     }
    }
  }
- ctx.globalAlpha=1;
+ ctx.putImageData(buffer,0,0);
+ if(!still&&T>1.6&&budget>8500){
+   slow=Math.max(0,slow+(performance.now()-began>19?1:-1));
+   if(slow>=15){budget=Math.max(8500,Math.round(budget*.78));slow=0;prepare()}
+ }
 }
 window.onpointermove=e=>{
  if(reduce.matches)return;
  px=e.clientX/W;py=e.clientY/H;
+ if(e.target.closest('#tones')){trail=null;return}
  const points=e.getCoalescedEvents?.()||[];
  for(const point of points.length?points:[e]){
    const X=point.clientX,Y=point.clientY;
