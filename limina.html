@@ -38,7 +38,56 @@ const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const {sin,cos,exp,abs,hypot}=Math;
 let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5,hover=-1,lights=0;
-const waves=[];
+// Damped height field. A cell covers half as much screen height as width
+// to account for the viewing angle over the lake.
+let water;
+function lake(width,height){
+ const cell=Math.max(4,width/380,height/128);
+ const cols=Math.ceil(width/cell)+4,rows=Math.ceil(height*2/cell)+4;
+ const field=new Float32Array(cols*rows),velocity=field.slice(),drag=field.slice();
+ let elapsed=0;
+ for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
+   const edge=Math.min(i,j,cols-1-i,rows-1-j);
+   drag[j*cols+i]=.987-.23*Math.max(0,1-edge/13)**2;
+ }
+ function advance(dt){
+   elapsed+=Math.min(.1,dt);
+   while(elapsed>=1/90){
+     elapsed-=1/90;
+     for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
+       const k=j*cols+i;
+       const lap=field[k-1]+field[k+1]+field[k-cols]+field[k+cols]-4*field[k];
+       velocity[k]=(velocity[k]+.245*lap)*drag[k];
+     }
+     for(let k=0;k<field.length;k++)field[k]+=velocity[k];
+   }
+ }
+ // Push a bow wave ahead of the moving pointer and leave a trough behind.
+ // Integrate along the entire stroke, including gaps between pointer events.
+ function stroke(x0,y0,x1,y1,ms){
+   const dx=(x1-x0)/cell,dy=(y1-y0)*2/cell;
+   const distance=Math.hypot(dx,dy);
+   if(distance<.001)return;
+   const steps=Math.ceil(distance);
+   const speed=Math.min(1,distance*cell/Math.max(ms,1)/1.5);
+   const strength=(.11+.34*speed)*distance/steps;
+   for(let n=0;n<steps;n++){
+     const q=(n+.5)/steps;
+     const x=2+x0/cell+dx*q,y=2+y0*2/cell+dy*q;
+     for(let j=Math.max(1,Math.ceil(y-8));j<=Math.min(rows-2,y+8);j++){
+       for(let i=Math.max(1,Math.ceil(x-8));i<=Math.min(cols-2,x+8);i++){
+         const a=i-x,b=j-y,r=(a*a+b*b)/14;
+         if(r>4.5)continue;
+         const forward=(a*dx+b*dy)/distance;
+         const k=j*cols+i;
+         const force=strength*Math.exp(-r)*(.23*forward+.58*(r-1));
+         velocity[k]=Math.max(-1.35,Math.min(1.35,velocity[k]+force));
+       }
+     }
+   }
+ }
+ return {field,cols,cell,advance,stroke};
+}
 let gust=0,wind=0,previous=null,trail=null,ignition=0;
 const smooth=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)};
 let eventAt=9,eventType=0;
@@ -88,6 +137,7 @@ function resize(){
  canvas.width=W*ratio;canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
  S=Math.max(6,Math.min(10,W/185),Math.sqrt(W*H/44000));D=S*.61;
  ctx.font=S+'px Consolas,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+ water=lake(W,H-Math.round(H*(W<720?.51:.566)/S)*S);trail=previous=null;
  last=0;paint(performance.now(),true)
 }
 function grain(i,j){
@@ -140,8 +190,8 @@ function paint(now,force=false){
  if(!still)frame=requestAnimationFrame(paint);
  if(force!==true&&now-last<31)return;
  const dt=Math.min(.06,Math.max(0,(now-last)/1000));last=now;
- if(!still)T+=dt;
- else {waves.length=0;gust=wind=0}
+ if(!still){T+=dt;water.advance(dt)}
+ else {gust=wind=0}
  gust*=exp(-dt*1.9);wind+=dt*gust;
  ignition=still?1:smooth((T-1.05)/.92);
  const ease=still?1:1-exp(-dt*6);
@@ -163,7 +213,7 @@ function paint(now,force=false){
  const halo=ctx.createRadialGradient(cx,sea-high*.38,0,cx,sea-high*.38,high*(1.1+.5*pulse));
  halo.addColorStop(0,'#ffae7899');halo.addColorStop(.45,'#ff968133');halo.addColorStop(1,'#ff948000');
  ctx.fillStyle=halo;ctx.fillRect(0,0,W,H);
- while(waves.length&&T-waves[0].t>2.5)waves.shift();
+ const {field,cols,cell}=water;
  const fire=ctx.createLinearGradient(0,sea-high,0,sea);
  fire.addColorStop(0,'#ffbc789e');fire.addColorStop(.72,'#ff9c61cb');fire.addColorStop(1,'#ffe2a9');
  ctx.fillStyle=fire;ctx.fillRect(cx-half,sea-high,half*2,high);
@@ -219,19 +269,13 @@ function paint(now,force=false){
        const swell=sin(z*17-T*2.1+2*sin(u*8+T*.45));
        const chop=cos(z*29-T*3.3+u*19+1.2*sin(T*.72-u*14));
        let wave=.56*swell+.32*chop+.17*sin(z*39+u*41-T*2.7);
-       let wake=0;
-       for(const ring of waves){
-         const age=T-ring.t;
-         const rx=X-ring.x,ry=(Y-ring.y)*ring.aspect;
-         const radius=age*ring.speed;
-         if(abs(rx)>radius+60||abs(ry)>radius+60)continue;
-         const d=Math.sqrt(rx*rx+ry*ry)-radius;
-         if(d>44||d< -108)continue;
-         wake+=ring.strength*cos(.139*d)*exp(-((d+18)**2)/2600)*(1-age/2.5)**2;
-       }
-       wave+=1.65*Math.tanh(wake*.78);
+       const k=(2+Math.round((Y-sea)*2/cell))*cols+2+Math.round(X/cell);
+       const slopeX=Math.tanh((field[k+1]-field[k-1])*.82);
+       const slopeY=Math.tanh((field[k+cols]-field[k-cols])*.82);
+       const wake=Math.tanh(field[k]*.48);
+       wave+=1.35*slopeY+.43*wake;
        const width=half*(.84+.58*depth+.18*swell);
-       const offset=wave*high*(.026+depth*.22)+chop*depth*11;
+       const offset=wave*high*(.026+depth*.22)+chop*depth*11+slopeX*high*(.13+depth*.44);
        const beam=exp(-(((X-cx+offset)/width)**2));
        const glint=.62+.31*wave+.19*chop+.17*g;
        const shine=ignition*pulse*beam*Math.max(.09,glint)*exp(-depth*2.1)+.33*ignition*exp(-depth*58);
@@ -240,13 +284,14 @@ function paint(now,force=false){
          alpha=Math.min(1,shine*1.7);
          glyph=shine>.76?'#':shine>.43?'=':wave>0?'~':'-';
        }else{
-         color=wake>.22?'#d4efff':'#80b9de';
-         alpha=Math.min(.9,(.1+.12*wave+.11*g+.48*abs(wake))*(1-depth*.72));
+         const crest=Math.min(1,abs(slopeX)+abs(slopeY)+.28*abs(wake));
+         color=crest>.24?'#c6eaff':'#80b9de';
+         alpha=Math.min(.9,(.1+.12*wave+.11*g+.29*slopeY+.47*crest)*(1-depth*.72));
          alpha=Math.max(.025,alpha);
-         glyph=wave>.65?'=':wave>.25?'~':g>.35?'-':'.';
+         glyph=crest>.68?'~':wave>.65?'=':wave>.25?'~':g>.35?'-':'.';
        }
        ctx.fillStyle=color;
-       stamp(glyph,X,Y+Math.tanh(wave)*S*(.12+.27*depth),alpha,g);
+       stamp(glyph,X,Y+wake*S*.58+Math.tanh(wave)*S*(.12+.27*depth),alpha,g);
        continue;
      }
      if(glyph){ctx.fillStyle=color;stamp(glyph,X,Y,alpha,g)}
@@ -255,12 +300,6 @@ function paint(now,force=false){
  ctx.globalAlpha=1;
  if(ignition>0)lightPass(cx,sea,half,high,pulse*ignition);
  if(!still)visitors();
-}
-function ripple(a,b,strength=1.5){
- if(reduce.matches)return;
- const depth=Math.max(0,(b-portal.sea)/(H-portal.sea));
- waves.push({x:a,y:Math.max(b,portal.sea),t:T,strength,aspect:3.8-depth*2.1,speed:155+depth*115});
- if(waves.length>16)waves.shift();
 }
 window.onpointermove=e=>{
  if(reduce.matches)return;
@@ -271,17 +310,24 @@ window.onpointermove=e=>{
    if(abs(speed)>.38)gust=Math.max(-.75,Math.min(.75,gust+dx/W*1.25));
  }
  previous={x:a,time:now};
- if(b<=portal.sea||e.target!==canvas){trail=null;return}
- if(!trail||now-trail.time>180){ripple(a,b,.72);trail={a,b,time:now};return}
- const dist=hypot(a-trail.a,b-trail.b);
- if(dist<9||now-trail.time<35)return;
- const n=Math.min(4,Math.ceil(dist/26));
- for(let k=1;k<=n;k++)ripple(trail.a+(a-trail.a)*k/n,trail.b+(b-trail.b)*k/n,.53+Math.min(.6,dist/100));
- trail={a,b,time:now};
+ if(b<=portal.sea){trail=null;return}
+ const points=e.getCoalescedEvents?.()||[];
+ for(const point of points.length?points:[e]){
+   const X=point.clientX,Y=point.clientY-portal.sea;
+   if(Y<0){trail=null;continue}
+   if(trail&&point.timeStamp-trail.time<200){
+     water.stroke(trail.X,trail.Y,X,Y,point.timeStamp-trail.time);
+   }
+   trail={X,Y,time:point.timeStamp};
+ }
 };
-document.addEventListener('pointerleave',()=>{trail=previous=null});
+function endStroke(){trail=previous=null}
+document.addEventListener('pointerleave',endStroke);
+window.addEventListener('blur',endStroke);
+window.addEventListener('pointercancel',endStroke);
+window.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')endStroke()});
 document.querySelectorAll('nav>*').forEach((el,i)=>{
- el.onpointerenter=el.onfocus=()=>{hover=i;const r=el.getBoundingClientRect();ripple(r.left+r.width/2,r.top)};
+ el.onpointerenter=el.onfocus=()=>{hover=i};
  el.onpointerleave=el.onblur=()=>hover=-1;
 });
 let timer;
