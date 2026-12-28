@@ -133,8 +133,8 @@ function mountArtwork(canvas){
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
 
 
-// Orbiting ASCII particles keep independent spring offsets for pointer interactions.
-function mountGalaxy(canvas){
+// The four water lilies stay anchored while the pond moves underneath.
+function mountPond(canvas){
   const ctx=canvas.getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
@@ -150,11 +150,11 @@ function mountGalaxy(canvas){
     event.preventDefault();
     if(travelling)return;
     travelling=true;
-    const star=link.getBoundingClientRect();
+    const lily=link.getBoundingClientRect();
     if(!reduced.matches&&canvas.animate){
       const zoom=canvas.animate([{transform:'scale(1)'},{transform:'scale(4)',opacity:.1}],{
         duration:390,easing:'cubic-bezier(.6,0,.8,.5)'});
-      canvas.style.transformOrigin=(star.left+star.width/2)+'px '+(star.top+star.height/2)+'px';
+      canvas.style.transformOrigin=(lily.left+lily.width/2)+'px '+(lily.top+lily.height/2)+'px';
       await zoom.finished.catch(()=>{});
     }
     travelling=false;
@@ -163,151 +163,159 @@ function mountGalaxy(canvas){
   });
   if(!ctx)return;
   const {sin,cos,abs,hypot,exp}=Math;
-  const palette=['#68f6e0','#858aff','#cf9bff','#ff91ad','#fff0c2'];
-  let spread=0,hold=0;
-  let spin=0,momentum=0,tilt=.53;
-  const pointer={x:0,y:0,inside:false,held:false,speed:0,last:0};
-  let w,h,size,cx,cy,scale,frame,last=0,t=0,turn=0,hover=-1,particles=[];
-  const dust=Array.from({length:510},()=>[Math.random(),Math.random(),Math.random()*6]);
-  function build(){
-    const count=Math.max(3000,Math.min(10400,Math.round(scale*4550)));
-    particles=Array.from({length:count},(_,i)=>{
-      const r=.035+.965*Math.random()**1.24;
-      const scatter=Math.random()+Math.random()+Math.random()-1.5;
-      const angle=i%3*Math.PI*2/3+5.9*Math.log(1+r*2.5)+scatter*(.28+.42*r)+(Math.random()<.15?Math.random()*6:0);
-      const core=r<.145;
-      const chars=core?'*+o#@':r>.74?'...:+':'..:+x*o';
-      const color=core?(i%3?4:3):Math.max(0,Math.min(3,Math.floor(3.95-4*r+scatter*.86)));
-      return {r,angle,anchor:i%links.length,u:Math.random(),v:Math.random(),delay:Math.random(),z:(Math.random()-.5)*(core?30:12),color,glyph:chars[Math.floor(Math.random()*chars.length)],
-        alpha:(.48+.52*Math.random())*(1-r**4),dx:0,dy:0,vx:0,vy:0};
-    });
+
+  const tau=Math.PI*2;
+  let w=0,h=0,frame=0,last=0,time=0,power=0,water,length;
+  const mouse={x:0,y:0,near:false,held:false};
+  const waves=[];
+  const flecks=Array.from({length:1600},()=>[Math.random(),Math.random(),Math.random()*tau]);
+  const fish=[[.43,.39,-.68,1],[.62,.64,2.36,.88],[.27,.53,.3,.65],[.82,.44,-2.1,.73],[.48,.82,3.35,.55]]
+    .map(([u,v,a,size],id)=>({u,v,a,size,id,phase:id*2,panic:0}));
+  function ripple(x,y){
+    if(!reduced.matches)waves.push({x,y,start:time});
+    if(waves.length>10)waves.shift();
+  }
+  function swim(f,dt){
+    const x=f.u*w,y=f.v*h,dx=mouse.x-x,dy=mouse.y-y;
+    const distance=hypot(dx,dy)||1;
+    let ax=cos(f.a),ay=sin(f.a);
+    const margin=Math.min(w,h)*.18;
+    const wall=n=>Math.max(0,1-n/margin);
+    let tx=ax+3*(wall(x)-wall(w-x)),ty=ay+3*(wall(y)-wall(h-y));
+    if(f.panic>0){
+      tx-=dx/distance*2;ty-=dy/distance*2;
+    }else if(mouse.near||power>.02){
+      const pull=distance>75?1.35:-.6;
+      tx+=(dx*pull-dy*power*4)/distance;ty+=(dy*pull+dx*power*4)/distance;
+    }
+    for(const other of fish){
+      if(f===other)continue;
+      const rx=x-other.u*w,ry=y-other.v*h,d=hypot(rx,ry)||1;
+      const push=2*Math.max(0,1-d/(length*.68));
+      tx+=rx/d*push;ty+=ry/d*push;
+    }
+    // Keep the shoreline stronger than cursor attraction, even during a vortex.
+    tx+=8*(wall(x)-wall(w-x))**3;
+    ty+=8*(wall(y)-wall(h-y))**3;
+    const angle=Math.atan2(ty,tx)-f.a;
+    f.a+=dt*(Math.atan2(sin(angle),cos(angle))*2.3+.31*sin(time*.82+f.id));
+    f.panic=Math.max(0,f.panic-dt);
+    const speed=length*(.19+.045*sin(time+f.id)+f.panic*.88+power*.65);
+    f.phase+=dt*(3.1+f.panic*6+power*3);
+    f.u=Math.max(.025,Math.min(.975,f.u+cos(f.a)*speed*dt/w));
+    f.v=Math.max(.035,Math.min(.965,f.v+sin(f.a)*speed*dt/h));
+  }
+
+  // Sample the body, fins and forked tail along a travelling spine wave.
+  function koi(f){
+    const L=length*f.size,font=Math.max(5.5,L/35);
+    ctx.save();ctx.translate(f.u*w,f.v*h);ctx.rotate(f.a);
+    ctx.font=font+'px Consolas, monospace';
+    const gold=f.id===1||f.id===4;
+    for(let i=0;i<=54;i++){
+      const u=i/54;
+      const bend=L*(.012+.145*u*u)*sin(f.phase-u*5);
+      const girth=.118*Math.sqrt(Math.max(0,1-((u-.3)/.49)**2))*(1-.48*u);
+      const width=u<.79?girth*(u<.11?Math.sqrt(u/.11):1):.027+(u-.79)*.43;
+      const fin=abs(u-.31)<.105?.218-.95*abs(u-.29):abs(u-.62)<.07?.128-.83*abs(u-.61):0;
+      const limit=Math.max(width,fin);
+      for(let j=-Math.floor(limit*L/font);j<=limit*L/font;j++){
+        const v=j*font/L,b=abs(v);
+        if(u>.91&&b<(u-.91)*.76)continue;
+        const edge=b/width,eye=i===7&&abs(j)===Math.floor(width*L/font);
+        const patch=sin(u*23+f.id*7+v*14)+cos(v*37-u*6)+.5*sin(55*u+v*47);
+        const red=patch>.42||hypot(u-.13,v)<.065;
+        const tail=u>.79||edge>1;
+        ctx.globalAlpha=tail?.72:.98;
+        ctx.fillStyle=eye?'#10181b':tail?(gold?'#ffba49':'#ffcbb3'):gold?(patch>.15?'#ffe592':'#f59523'):red?(patch>1?'#ff542c':'#ff8350'):f.id===3&&patch<-.6?'#466167':'#fff6df';
+        const glyph=eye?'@':tail?(j<0?'/':j>0?String.fromCharCode(92):'='):edge>.8?'+':red?'#':(i+j)%3?'o':'@';
+        ctx.fillText(glyph,L*(.34-u),bend+j*font);
+      }
+    }
+    ctx.restore();
   }
   function schedule(){
-    if(!frame&&w&&h&&!document.hidden)frame=requestAnimationFrame(draw);
+    if(w&&h&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
   }
   function draw(now){
     frame=0;
     if(!w||!h||document.hidden)return;
     const still=reduced.matches;
-    if(!still&&now-last<16){schedule();return}
-    const dt=Math.min(.04,Math.max(0,(now-last)/1000));last=now;
-    if(!still)t+=dt;
-    const mobile=w<=760,base=h*.5;
-    const active=pointer.inside&&!still;
-    const aim=anchors[hover]?.x/w||.5;
-    const tx=w*(.5+(aim-.5)*.24)+(active?(pointer.x-w*.5)*.12:0);
-    const ty=base+(active?(pointer.y-base)*.085:0);
-    const ease=still?1:1-exp(-dt*5);
-    cx+=(tx-cx)*ease;
-    cy+=(ty-cy)*ease;
-    turn+=((mobile?-1.12:-.32)+(active?(pointer.x/w-.5)*.43:0)-turn)*ease;
-    tilt+=((mobile?.57:.54)+(active?(pointer.y/h-.4)*.32:0)-tilt)*ease;
-    if(!still){
-      spin+=dt*(.14+momentum);
-      momentum*=exp(-dt*1.7);
-    }
-    const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,scale*290);
-    glow.addColorStop(0,'#6a354b');glow.addColorStop(.16,'#311939');
-    glow.addColorStop(.48,'#100e29');glow.addColorStop(1,'#04050c');
-    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#a6dfff';
-    for(const [u,v,a] of dust){
-      ctx.globalAlpha=.32+.23*sin(t+a);
-      ctx.fillText(a>5?'+':'.',(u*w+8*t+a*6)%w,v*h+7*cos(t+a));
+    if(!still&&now-last<24){schedule();return}
+    const dt=still?0:Math.min(.05,(now-last)/1000);last=now;time+=dt;
+    power=still?0:Math.max(0,Math.min(1,power+dt*(mouse.held?.52:-.7)));
+    ctx.fillStyle=water;ctx.fillRect(0,0,w,h);
+    ctx.font='11px Consolas, monospace';ctx.fillStyle='#78d3bd';
+    for(const [u,v,a] of flecks){
+      const x=u*w+7*sin(time*.46+a),y=v*h+5*cos(time*.6+a);
+      const dx=x-mouse.x,dy=y-mouse.y;
+      const twist=power*5*exp(-(dx*dx+dy*dy)/110000);
+      ctx.globalAlpha=.17+.11*sin(time+a)+twist*.09;
+      ctx.fillText(a<.3?'+':a<1?'~':'.',x+dx*(cos(twist)-1)-dy*sin(twist),y+dy*(cos(twist)-1)+dx*sin(twist));
     }
     ctx.globalAlpha=1;
-    if(still){spread=hold=0;pointer.held=false}
-    else if(pointer.held){
-      hold=Math.min(3,hold+dt);
-      spread=Math.min(1,spread+dt*.39);
-    }else{
-      spread=Math.max(0,spread-dt/(2.6+hold*.65));
+    for(const f of fish){if(!still)swim(f,dt);koi(f)}
+    ctx.fillStyle='#b6f8e7';
+    while(waves.length&&time-waves[0].start>1.9)waves.shift();
+    if(still)waves.length=0;
+    for(const wave of waves){
+      const age=time-wave.start;
+      ctx.globalAlpha=.75*(1-age/1.9);
+      for(const offset of [0,24,45]){
+        const r=age*140-offset;
+        if(r<=0)continue;
+        for(let a=0;a<tau;a+=9/r)ctx.fillText(offset?'·':'~',wave.x+r*cos(a),wave.y+.82*r*sin(a));
+      }
     }
-    const c=cos(turn),s=sin(turn);
-    for(const p of particles){
-      const angle=p.angle+spin+.16*sin(t*.55+p.r*5);
-      const radius=scale*337*p.r;
-      const x=radius*cos(angle),y=radius*sin(angle)*tilt+p.z*scale;
-      ctx.globalAlpha=p.alpha;
-      const mix=spread**(1.1+p.delay*.85);
-      const homeX=(cx+x*c-y*s)*(1-mix)+mix*(p.u*w+18*sin(t+p.angle));
-      const homeY=(cy+y*c+x*s)*(1-mix)+mix*(p.v*h+18*cos(t+p.angle));
-      const star=anchors[hover>=0?hover:p.anchor];
-      if(star&&!still&&(hover>=0||spread>0)){
-        const ax=star.x-homeX-p.dx,ay=star.y-homeY-p.dy;
-        const pull=hover>=0?dt*36*exp(-(ax*ax+ay*ay)/12500):dt*12*mix*(1-spread);
-        p.vx+=ax*pull;p.vy+=ay*pull;
+    if(power>0){
+      ctx.globalAlpha=power*.75;
+      for(let i=0;i<480;i++){
+        const r=(i%160)*power,a=i*.071+time*3+Math.floor(i/160)*2.1;
+        ctx.fillText(i%3?'.':'+',mouse.x+r*cos(a),mouse.y+r*sin(a));
       }
-      if(still){p.dx=p.dy=p.vx=p.vy=0}
-      else{
-        const dx=homeX+p.dx-pointer.x,dy=homeY+p.dy-pointer.y;
-        const d2=dx*dx+dy*dy;
-        if(active&&d2<16000){
-          const force=(1-d2/16000)**2*dt;
-          const swirl=pointer.speed*145+(pointer.held?105:0);
-          p.vx+=(dx*98-dy*swirl)*force;
-          p.vy+=(dy*98+dx*swirl)*force;
-        }
-        p.vx-=(p.dx*10+p.vx*5.4)*dt;p.vy-=(p.dy*10+p.vy*5.4)*dt;
-        p.dx+=p.vx*dt;p.dy+=p.vy*dt;
-      }
-      ctx.fillStyle=palette[p.color];
-      ctx.fillText(p.glyph,homeX+p.dx,homeY+p.dy);
     }
     ctx.globalAlpha=1;
-    pointer.speed*=exp(-dt*5);
     if(!still)schedule();
   }
   new ResizeObserver(()=>{
-    w=canvas.clientWidth;h=canvas.clientHeight;
-    cancelAnimationFrame(frame);frame=0;
+    w=canvas.clientWidth;h=canvas.clientHeight;cancelAnimationFrame(frame);frame=0;
     if(!w||!h)return;
     const ratio=Math.min(devicePixelRatio,2);
     canvas.width=w*ratio;canvas.height=h*ratio;
-    scale=w<=760?Math.min(w/407,h/575):Math.min(w/543,h/344);
-    size=Math.max(7,Math.min(12,scale*8));
-    cx=w*.5;cy=h*.5;turn=w<=760?-1.12:-.32;
-    measure();build();
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    ctx.font=size+'px Consolas, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-    last=0;draw(Math.max(16,performance.now()));
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    length=Math.min(w*.39,h*.34,355);
+    water=ctx.createRadialGradient(w*.48,h*.42,0,w*.48,h*.42,Math.max(w,h)*.69);
+    water.addColorStop(0,'#102d30');water.addColorStop(.58,'#07191e');water.addColorStop(1,'#02080d');
+    measure();last=0;draw(Math.max(24,performance.now()));
   }).observe(canvas);
   function move(e){
     if(!w||!h||reduced.matches)return;
-    if(e.target.closest("#hubMenu,.orbit-toggle,.service,.project-card")){pointer.inside=false;return}
-    const now=performance.now();
-    const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
-    const distance=hypot(dx,dy);
-    if(pointer.held){
-      const rx=pointer.x-cx,ry=pointer.y-cy;
-      const delta=(rx*dy-ry*dx)/(rx*rx+ry*ry+1600);
-      spin+=delta;
-      momentum=Math.max(-4,Math.min(4,momentum+delta*1.8));
-    }
-    if(pointer.inside)pointer.speed=Math.max(pointer.speed,Math.min(2,distance/Math.max(8,now-pointer.last)));
-    Object.assign(pointer,{inside:true,x:e.clientX,y:e.clientY,last:now});
+    mouse.x=e.clientX;mouse.y=e.clientY;mouse.near=true;
   }
   window.addEventListener('pointermove',move);
   window.addEventListener('pointerdown',e=>{
     if(e.button!==0||e.target.closest('a,button,#hubMenu')||$('hubMenu').matches(':popover-open')||!w||!h||reduced.matches)return;
-    move(e);pointer.held=true;hold=0;
-    for(const p of particles){
-      const a=Math.random()*Math.PI*2,force=210+Math.random()*760;
-      p.vx+=cos(a)*force;p.vy+=sin(a)*force;
+    move(e);mouse.held=true;ripple(mouse.x,mouse.y);
+    for(const f of fish){
+      const dx=f.u*w-mouse.x,dy=f.v*h-mouse.y;
+      f.panic=1.2*exp(-hypot(dx,dy)/420);
+      if(f.panic>.6)f.a=Math.atan2(dy,dx);
     }
   });
   function release(e){
-    pointer.held=false;
-    if(e.type!=='pointerup'||e.pointerType==='touch')pointer.inside=false;
+    if(mouse.held&&power>.18)ripple(mouse.x,mouse.y);
+    mouse.held=false;
+    if(e.type!=='pointerup'||e.pointerType==='touch')mouse.near=false;
   }
   for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,release);
   document.addEventListener('pointerleave',release);
-  for(const link of links){
-    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,()=>{
-      hover=links.findIndex(item=>item.matches(':hover,:focus-visible'));schedule();
-    });
-  }
+  links.forEach((link,i)=>{
+    function wake(){if(anchors[i])ripple(anchors[i].x,anchors[i].y)}
+    link.addEventListener('pointerenter',wake);
+    link.addEventListener('focus',wake);
+  });
   reduced.addEventListener('change',schedule);
   document.addEventListener('visibilitychange',schedule);
 }
-mountGalaxy($('sculpture'));
+mountPond($('sculpture'));

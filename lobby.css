@@ -170,7 +170,7 @@ body:has(#dashboard:not([hidden])) {--bg:#07090e;--text:#f4f6fa;--accent:#a6dfff
 .shell:has(#dashboard:not([hidden])) :is(footer,.top) {display:none}
 
 .workspace-layout {position:fixed;inset:0;touch-action:none}
-.orbit-toggle,#hubMenu {position:fixed;inset:auto;right:max(20px,env(safe-area-inset-right));color:#f6f3ff;background:#0b0b1bd9;border:1px solid #ffffff30;backdrop-filter:blur(22px)}
+.orbit-toggle,#hubMenu {position:fixed;inset:auto;right:max(20px,env(safe-area-inset-right));color:#f6f3ff;background:#081b1de8;border:1px solid #ffffff30;backdrop-filter:blur(22px)}
 .orbit-toggle {top:max(20px,env(safe-area-inset-top));border-radius:30px;display:flex;align-items:center;gap:10px;padding:0 18px;height:44px;font-size:14px}
 .orbit-toggle span {width:15px;height:7px;border-block:1px solid currentColor}
 .orbit-toggle:hover,.workspace-layout:has(:popover-open) .orbit-toggle {color:#83ffe8;border-color:#83ffe877}
@@ -187,35 +187,35 @@ body:has(#dashboard:not([hidden])) {--bg:#07090e;--text:#f4f6fa;--accent:#a6dfff
 .constellation :is(.service,.project-card) {
   position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);
   width:54px;height:54px;border:0;border-radius:50%;padding:0;
-  background:radial-gradient(circle,#fff 0 6%,var(--star) 10%,transparent 55%);
-  color:var(--star);box-shadow:0 0 60px -8px var(--star);
+  background:transparent;color:var(--petal);box-shadow:0 5px 18px #0005;
 }
-.services a:first-child {--x:29%;--y:34%;--star:#be91ff}
-.services a:nth-child(2) {--x:71%;--y:26%;--star:#54ffdf}
-#openSsh {--x:22%;--y:72%;--star:#e5f4ff}
-.buglab-card {--x:69%;--y:68%;--star:#ffc55c}
+.services a:first-child {--x:22%;--y:25%;--petal:#ffc1bb}
+.services a:nth-child(2) {--x:71%;--y:23%;--petal:#fff7df}
+#openSsh {--x:18%;--y:75%;--petal:#ffe3a0}
+.buglab-card {--x:74%;--y:73%;--petal:#ff9f96}
 .constellation :is(.service,.project-card)::before {
-  content:'';position:absolute;inset:3px;border:1px solid currentColor;border-radius:50%;
-  opacity:.5;transition:transform .4s,opacity .4s;
+  content:'';position:absolute;inset:-3px;border-radius:54% 46% 50% 47%;
+  background:repeating-conic-gradient(#99cb8a33 0 1deg,transparent 1deg 22deg),radial-gradient(#123e32,#35664a 78%);
+  clip-path:polygon(0 0,100% 0,100% 45%,52% 51%,100% 75%,100% 100%,0 100%);
+  border:1px solid #93be7d66;transition:transform .4s;
 }
 .constellation :is(.service,.project-card)::after {
-  content:'';position:absolute;inset:6px;background:white;
-  clip-path:polygon(50% 0,55% 44%,100% 50%,55% 56%,50% 100%,45% 56%,0 50%,45% 44%);
-  animation:shine 3s ease-in-out infinite alternate;
+  content:'✿';position:absolute;inset:0;display:grid;place-items:center;
+  font:38px/1 'Segoe UI Symbol',serif;color:var(--petal);text-shadow:0 3px 7px #081c19;
+  animation:float 5s ease-in-out infinite alternate;
 }
-@keyframes shine {to{transform:scale(.62);opacity:.78}}
-.constellation .services a:nth-child(2)::after {animation-delay:-1s;transform:rotate(45deg)}
-#openSsh::after {box-shadow:0 0 8px white;animation-delay:-2s}
-#openSsh .tool-copy::after {content:'';position:absolute;left:-48px;top:1px;width:6px;height:6px;background:#fff;border-radius:50%;box-shadow:0 0 9px 3px #9bceff}
+@keyframes float {from{transform:translate(-3px,-3px) rotate(-12deg)}to{transform:translate(-1px,1px) rotate(12deg)}}
+.constellation .services a:nth-child(2)::after {animation-delay:-3s}
+#openSsh::after {animation-delay:-1s}
 .constellation :is(.tool-copy,.project-copy) {
   position:absolute;left:calc(100% + 29px);top:50%;transform:translateY(-50%);
   white-space:nowrap;color:#eef1ff;text-shadow:0 1px 4px #000,0 0 9px #000;
-  background:radial-gradient(ellipse,#060714cf,transparent 78%);transition:color .25s;
+  background:radial-gradient(ellipse,#041314f0,transparent 78%);transition:color .25s;
 }
 .constellation h3 {margin:0;padding:12px 0;font:500 clamp(14px,1.2vw,19px)/1.25 'Segoe UI',sans-serif;letter-spacing:-.02em}
 .constellation :is(.tool-copy,.project-copy)::before {content:'';position:absolute;right:100%;top:50%;width:32px;height:38px;margin-top:-19px;background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat;opacity:.55}
 .constellation :is(.service,.project-card):is(:hover,:focus-visible)::before {transform:scale(1.24);opacity:1}
-.constellation :is(.service,.project-card):is(:hover,:focus-visible) :is(.tool-copy,.project-copy) {color:var(--star)}
+.constellation :is(.service,.project-card):is(:hover,:focus-visible) :is(.tool-copy,.project-copy) {color:var(--petal)}
 @media(max-width:760px){
  .services a:first-child {--x:24%;--y:27%}
  .services a:nth-child(2) {--x:79%;--y:40%}
