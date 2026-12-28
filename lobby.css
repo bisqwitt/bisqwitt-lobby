@@ -124,3 +124,36 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
 @media(prefers-reduced-motion:reduce){.dream-card::before{transition:none}.dream-card:hover::before{transform:none}}
 
 .header-actions{display:flex;align-items:center;gap:10px}.monitor-button{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--text)}.monitor-button:hover{background:var(--surface);border-color:var(--text)}.monitor-button:focus-visible{outline-offset:3px}@media(max-width:360px){.header-actions{gap:6px}}
+
+/* Projects are a gallery, separate from the operational services. */
+.projects-section{margin-top:64px}
+.projects-title{display:flex;align-items:center;gap:18px;margin-bottom:20px}
+.projects-title::after{content:"";height:1px;background:var(--line);flex:1}
+.projects-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+.project-card{--project-accent:#a6e8bf;min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #303030;border-radius:12px;background:#101010;transition:border-color .22s ease,background .22s ease,transform .22s ease}
+.project-card:hover,.project-card:focus-visible{border-color:#818181;background:#171717;transform:translateY(-3px)}
+.project-cover{position:relative;isolation:isolate;display:grid;place-items:center;aspect-ratio:1.9;overflow:hidden;border-bottom:1px solid #292929}
+.project-info{padding:18px 20px 22px}
+.project-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.project-heading h3{margin:0;font-size:25px;font-weight:600;line-height:1.2;letter-spacing:-.055em}
+.project-info p{margin:8px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
+.project-arrow{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1px solid #363636;border-radius:50%;font-size:21px;line-height:1;color:#c5c5c5;transition:background .22s ease,color .22s ease,border-color .22s ease}
+.project-card:hover .project-arrow,.project-card:focus-visible .project-arrow{background:var(--project-accent);border-color:var(--project-accent);color:#121912}
+.buglab-cover{background:radial-gradient(ellipse at 55% 90%,#1c3a2c 0%,#14251d 38%,#101712 72%)}
+.buglab-grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#a6e8bf10 1px,transparent 1px),linear-gradient(90deg,#a6e8bf10 1px,transparent 1px);background-size:22px 22px;mask-image:radial-gradient(ellipse,#000 15%,transparent 78%)}
+.buglab-diff{position:relative;width:57%;max-width:240px;border:1px solid #48644f;border-radius:9px;background:#141c17;box-shadow:0 14px 30px #0008,0 0 32px #a6e8bf10;transform:rotate(-5deg);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.project-card:hover .buglab-diff,.project-card:focus-visible .buglab-diff{transform:rotate(0) scale(1.04)}
+.diff-header{height:23px;border-bottom:1px solid #435247;display:flex;align-items:center;gap:4px;padding:0 10px}
+.diff-header span{width:5px;height:5px;border-radius:50%;background:#6c7e6f}
+.diff-body{padding:9px 0 12px;display:grid;gap:4px}
+.diff-line{display:flex;align-items:center;gap:6px;height:17px;padding:0 10px;color:#62756a}
+.diff-line span{width:10px;text-align:center;font:600 13px/1 ui-monospace,monospace}
+.diff-line i{display:block;width:43%;height:4px;background:currentColor;border-radius:3px;opacity:.7}
+.diff-line i+i{width:19%;opacity:.4}
+.diff-line:last-child i{width:30%}
+.diff-removed{background:#422b2c;color:#ed9595}
+.diff-added{background:#294837;color:#a6e8bf}
+.diff-check{position:absolute;right:-14px;bottom:-10px;display:grid;place-items:center;width:32px;height:32px;border:3px solid #1c3125;border-radius:50%;background:#a6e8bf;color:#173321;font-size:19px;font-weight:700;box-shadow:0 4px 10px #0005}
+@media(max-width:1050px){.projects-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.projects-section{margin-top:44px}.projects-grid{grid-template-columns:minmax(0,1fr);gap:16px}.project-cover{aspect-ratio:2}.project-info{padding:16px 18px 20px}}
+@media(prefers-reduced-motion:reduce){.project-card,.project-arrow,.buglab-diff{transition:none}.project-card:hover,.project-card:focus-visible{transform:none}.project-card:hover .buglab-diff,.project-card:focus-visible .buglab-diff{transform:rotate(-5deg)}}

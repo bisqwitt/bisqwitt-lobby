@@ -127,17 +127,33 @@
       </a>
       -->
         </div>
-        <h2 class="section-title">Projekte</h2>
-        <div class="services">
-          <a class="service active" href="https://buglab.bisqwitt.dev/">
-            <div class="service-top"><span class="symbol" aria-hidden="true">&gt;_</span><span class="status available"><i></i>
-                Verfügbar</span></div>
-            <div>
-              <h3>BugLab</h3>
-              <p>Bugs Generieren und Tickets lösen.</p>
-            </div>
-            <span class="service-bottom">Öffnen <span aria-hidden="true">↗</span></span>
-          </a>
+        <section class="projects-section" aria-labelledby="projects-title">
+          <h2 class="section-title projects-title" id="projects-title">Projekte</h2>
+          <div class="projects-grid">
+            <a class="project-card buglab-card" href="https://buglab.bisqwitt.dev/">
+              <div class="project-cover buglab-cover" aria-hidden="true">
+                <div class="buglab-grid"></div>
+                <div class="buglab-diff">
+                  <div class="diff-header"><span></span><span></span><span></span></div>
+                  <div class="diff-body">
+                    <div class="diff-line"><span>·</span><i></i></div>
+                    <div class="diff-line diff-removed"><span>−</span><i></i><i></i></div>
+                    <div class="diff-line diff-added"><span>+</span><i></i><i></i></div>
+                    <div class="diff-line"><span>·</span><i></i></div>
+                  </div>
+                  <span class="diff-check">✓</span>
+                </div>
+              </div>
+              <div class="project-info">
+                <div class="project-heading">
+                  <h3>BugLab</h3>
+                  <span class="project-arrow" aria-hidden="true">↗</span>
+                </div>
+                <p>Bugs generieren, Tickets lösen und deine Coding-Skills trainieren.</p>
+              </div>
+            </a>
+          </div>
+        </section>
         <p id="dashboardError" role="alert" class="error" hidden></p>
       </section>
       <section id="ssh" class="ssh-view" hidden>
