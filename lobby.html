@@ -43,38 +43,7 @@
       <section id="dashboard" hidden>
         <h1 class="sr-title">Bisqwitt Hub</h1>
         <div class="workspace-layout">
-          <section class="tools-section" aria-labelledby="tools-title">
-            <h2 class="section-title" id="tools-title">Dienste</h2>
-            <div class="services">
-              <a class="service active" href="https://codex-hub.bisqwitt.dev/">
-                <span class="motif orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                <div class="tool-copy"><h3>Codex Hub</h3><p>Mit KI entwickeln</p></div>
-                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
-              </a>
-              <a class="service active" href="https://storage.bisqwitt.dev/">
-                <span class="motif stack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                <div class="tool-copy"><h3>Cloud-Speicher</h3><p>Dateien verwalten</p></div>
-                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
-              </a>
-              <button type="button" class="service active ssh-card" id="openSsh">
-                <span class="motif wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                <div class="tool-copy"><h3>SSH Terminal</h3><p>Services und Sandbox</p></div>
-                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
-              </button>
-              <!-- Dreamland temporarily disabled. Restore this link and enable dreamlandEnabled in server.mjs to bring it back.
-              <a class="service active dream-card" href="/dreamland">
-                <span class="tool-icon" aria-hidden="true">✧</span>
-                <div class="tool-copy"><h3>Dreamland</h3><p>Ein Ort zwischen Erinnerung und Traum.</p></div>
-                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
-              </a>
-              -->
-            </div>
-          </section>
-          <section class="projects-section" aria-labelledby="projects-title">
-            <h2 class="section-title" id="projects-title">Projekte</h2>
-            <div class="projects-grid">
-              <a class="project-card buglab-card" href="https://buglab.bisqwitt.dev/">
-                <div class="project-cover">
+          <div class="stage" aria-hidden="true"><canvas id="sculpture"></canvas><div class="project-cover">
                   <div class="cover-glow" aria-hidden="true"></div>
                   <div class="project-preview buglab-preview" aria-hidden="true">
                     <div class="preview-sidebar">
@@ -101,9 +70,37 @@
                     </div>
                   </div>
                 </div>
+                </div>
+          <section class="tools-section" aria-labelledby="tools-title">
+            <h2 class="section-title" id="tools-title">Dienste</h2>
+            <div class="services">
+              <a class="service active" href="https://codex-hub.bisqwitt.dev/">
+                <div class="tool-copy"><h3>Codex Hub</h3></div>
+                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+              </a>
+              <a class="service active" href="https://storage.bisqwitt.dev/">
+                <div class="tool-copy"><h3>Cloud-Speicher</h3></div>
+                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+              </a>
+              <button type="button" class="service active ssh-card" id="openSsh">
+                <div class="tool-copy"><h3>SSH Terminal</h3></div>
+                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+              </button>
+              <!-- Dreamland temporarily disabled. Restore this link and enable dreamlandEnabled in server.mjs to bring it back.
+              <a class="service active dream-card" href="/dreamland">
+                <span class="tool-icon" aria-hidden="true">✧</span>
+                <div class="tool-copy"><h3>Dreamland</h3></div>
+                <span class="tool-arrow" aria-hidden="true">&#8599;</span>
+              </a>
+              -->
+            </div>
+          </section>
+          <section class="projects-section" aria-labelledby="projects-title">
+            <h2 class="section-title" id="projects-title">Projekte</h2>
+            <div class="projects-grid">
+              <a class="project-card buglab-card" href="https://buglab.bisqwitt.dev/">
                 <div class="project-info">
-                  <span class="project-symbol buglab-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                  <div class="project-copy"><h3>BugLab</h3><p>Bugs finden, beheben und testen.</p></div>
+                  <div class="project-copy"><h3>BugLab</h3></div>
                   <span class="tool-arrow" aria-hidden="true">&#8599;</span>
                 </div>
               </a>

@@ -129,3 +129,83 @@ function mountArtwork(canvas){
   resize();
 }
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
+
+// Shared particle surface. Each destination uses the same two coordinates,
+// so points travel continuously even when the user changes direction.
+function mountSculpture(canvas){
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const {sin,cos,PI}=Math, tau=2*PI;
+  const count=matchMedia('(pointer: coarse)').matches?6200:14500;
+  const shapes=Array.from({length:5},()=>new Float32Array(count*3));
+  for(let i=0;i<count;i++){
+    const u=tau*i/count,v=tau*((i*.61803398875)%1);
+    const r=.61+.2*cos(v)+.115*sin(3*u+v);
+    shapes[0].set([r*cos(u),r*sin(u),.32*sin(3*u)+.21*sin(v)],3*i);
+    const knot=.49+.19*cos(3*u)+.125*cos(v);
+    shapes[1].set([knot*cos(2*u),knot*sin(2*u),.28*sin(3*u)+.13*sin(v)],3*i);
+    const layer=Math.floor(i/count*9);
+    const side=.53/Math.max(Math.abs(cos(v)),Math.abs(sin(v)))*Math.sqrt((i*.754877666)%1);
+    shapes[2].set([side*cos(v),(layer-4)*.15,side*sin(v)],3*i);
+    const x=1.56*i/count-.78;
+    shapes[3].set([x,.35*sin(7*x+PI*(i%2))+.14*cos(v),.35*cos(7*x+PI*(i%2))+.14*sin(v)],3*i);
+    shapes[4].set([.86*cos(u)*sin(v),.86*sin(u)*sin(v),.86*cos(v)],3*i);
+  }
+  const points=shapes[0].slice();
+  let target=0,w=0,h=0,frame=0,last=0,time=0,dx=0,dy=0,px=0,py=0;
+  function request(){
+    if(w&&h&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
+  }
+  function draw(now){
+    frame=0;
+    if(!w||!h||document.hidden)return;
+    const still=reduced.matches;
+    if(!still&&now-last<30){request();return}
+    const dt=Math.min(60,now-last);last=now;
+    if(!still)time+=dt*.00024;
+    const ease=still?1:1-Math.exp(-dt/155);
+    dx+=(px-dx)*ease;dy+=(py-dy)*ease;
+    const a=.52+dy*.68+.14*sin(time),b=-.38+dx*.85+.32*sin(time*.76);
+    const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);
+    const scale=Math.min(w,h)*.5;
+    ctx.clearRect(0,0,w,h);
+    ctx.globalCompositeOperation='lighter';
+    const goal=shapes[target];
+    for(let j=0;j<points.length;j+=3){
+      for(let k=j;k<j+3;k++)points[k]+=(goal[k]-points[k])*ease;
+      const x=points[j]*cb+points[j+2]*sb,z=points[j+2]*cb-points[j]*sb;
+      const y=points[j+1]*ca-z*sa,depth=points[j+1]*sa+z*ca;
+      const size=(1.24+depth*.72)*Math.min(1.2,scale/195);
+      const zoom=scale*(1+depth*.12);
+      ctx.fillStyle=depth>.32?'#ffe8d2':depth>-.12?'#ff8352':'#e54c26';
+      ctx.globalAlpha=.48+depth*.37;
+      ctx.fillRect(w/2+x*zoom,h/2+y*zoom,size,size);
+    }
+    if(!still)request();
+  }
+  new ResizeObserver(()=>{
+    w=canvas.clientWidth;h=canvas.clientHeight;
+    const ratio=Math.min(devicePixelRatio,2);
+    canvas.width=w*ratio;canvas.height=h*ratio;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    cancelAnimationFrame(frame);last=0;draw(Math.max(31,performance.now()));
+  }).observe(canvas);
+  const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
+  function select(){
+    const hover=links.find(el=>el.matches(':hover'));
+    target=links.indexOf(hover||document.activeElement)+1;
+    request();
+  }
+  for(const link of links){
+    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,select);
+  }
+  canvas.addEventListener('pointermove',e=>{
+    if(reduced.matches)return;
+    px=e.offsetX/w-.5;py=e.offsetY/h-.5;
+  });
+  canvas.addEventListener('pointerleave',()=>{px=py=0});
+  reduced.addEventListener('change',request);
+  document.addEventListener('visibilitychange',request);
+}
+mountSculpture($('sculpture'));
