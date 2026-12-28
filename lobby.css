@@ -125,35 +125,41 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
 
 .header-actions{display:flex;align-items:center;gap:10px}.monitor-button{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--text)}.monitor-button:hover{background:var(--surface);border-color:var(--text)}.monitor-button:focus-visible{outline-offset:3px}@media(max-width:360px){.header-actions{gap:6px}}
 
-/* Projects are a gallery, separate from the operational services. */
-.projects-section{margin-top:64px}
-.projects-title{display:flex;align-items:center;gap:18px;margin-bottom:20px}
-.projects-title::after{content:"";height:1px;background:var(--line);flex:1}
-.projects-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
-.project-card{--project-accent:#a6e8bf;min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #303030;border-radius:12px;background:#101010;transition:border-color .22s ease,background .22s ease,transform .22s ease}
-.project-card:hover,.project-card:focus-visible{border-color:#818181;background:#171717;transform:translateY(-3px)}
-.project-cover{position:relative;isolation:isolate;display:grid;place-items:center;aspect-ratio:1.9;overflow:hidden;border-bottom:1px solid #292929}
-.project-info{padding:18px 20px 22px}
-.project-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.project-heading h3{margin:0;font-size:25px;font-weight:600;line-height:1.2;letter-spacing:-.055em}
-.project-info p{margin:8px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
-.project-arrow{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1px solid #363636;border-radius:50%;font-size:21px;line-height:1;color:#c5c5c5;transition:background .22s ease,color .22s ease,border-color .22s ease}
-.project-card:hover .project-arrow,.project-card:focus-visible .project-arrow{background:var(--project-accent);border-color:var(--project-accent);color:#121912}
-.buglab-cover{background:radial-gradient(ellipse at 55% 90%,#1c3a2c 0%,#14251d 38%,#101712 72%)}
-.buglab-grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#a6e8bf10 1px,transparent 1px),linear-gradient(90deg,#a6e8bf10 1px,transparent 1px);background-size:22px 22px;mask-image:radial-gradient(ellipse,#000 15%,transparent 78%)}
-.buglab-diff{position:relative;width:57%;max-width:240px;border:1px solid #48644f;border-radius:9px;background:#141c17;box-shadow:0 14px 30px #0008,0 0 32px #a6e8bf10;transform:rotate(-5deg);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
-.project-card:hover .buglab-diff,.project-card:focus-visible .buglab-diff{transform:rotate(0) scale(1.04)}
-.diff-header{height:23px;border-bottom:1px solid #435247;display:flex;align-items:center;gap:4px;padding:0 10px}
-.diff-header span{width:5px;height:5px;border-radius:50%;background:#6c7e6f}
-.diff-body{padding:9px 0 12px;display:grid;gap:4px}
-.diff-line{display:flex;align-items:center;gap:6px;height:17px;padding:0 10px;color:#62756a}
-.diff-line span{width:10px;text-align:center;font:600 13px/1 ui-monospace,monospace}
-.diff-line i{display:block;width:43%;height:4px;background:currentColor;border-radius:3px;opacity:.7}
-.diff-line i+i{width:19%;opacity:.4}
-.diff-line:last-child i{width:30%}
-.diff-removed{background:#422b2c;color:#ed9595}
-.diff-added{background:#294837;color:#a6e8bf}
-.diff-check{position:absolute;right:-14px;bottom:-10px;display:grid;place-items:center;width:32px;height:32px;border:3px solid #1c3125;border-radius:50%;background:#a6e8bf;color:#173321;font-size:19px;font-weight:700;box-shadow:0 4px 10px #0005}
-@media(max-width:1050px){.projects-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.projects-section{margin-top:44px}.projects-grid{grid-template-columns:minmax(0,1fr);gap:16px}.project-cover{aspect-ratio:2}.project-info{padding:16px 18px 20px}}
-@media(prefers-reduced-motion:reduce){.project-card,.project-arrow,.buglab-diff{transition:none}.project-card:hover,.project-card:focus-visible{transform:none}.project-card:hover .buglab-diff,.project-card:focus-visible .buglab-diff{transform:rotate(-5deg)}}
+/* Projects share the service grid and typography, with small app previews. */
+.projects-section{margin-top:48px}
+.projects-title{margin-bottom:16px}
+.project-card{--project-accent:#c7f36b;gap:16px;border-top-color:#61694e}
+.service.project-card.active{border-color:#61694e}
+.service.project-card.active:hover,.service.project-card.active:focus-visible{border-color:var(--project-accent)}
+.project-card .service-top{min-height:32px}
+.project-symbol{display:grid;place-content:center;width:32px;height:32px;border-radius:7px}
+.buglab-symbol{grid-template-columns:repeat(2,7px);grid-template-rows:repeat(2,7px);gap:3px;background:#242e1c;transform:rotate(-8deg)}
+.buglab-symbol i{background:var(--project-accent);border-radius:2px}
+.buglab-symbol i:nth-child(2){opacity:.38}.buglab-symbol i:nth-child(3){opacity:.68}
+.project-status{color:var(--muted)}
+.project-preview{position:relative;isolation:isolate;overflow:hidden;border:1px solid #333a35;border-radius:6px;min-width:0;height:153px;display:grid;grid-template-columns:28% minmax(0,1fr);background:#101216;color:#e9edf4;font-family:system-ui,sans-serif;font-size:8px;line-height:1.35;transition:border-color .2s ease}
+.project-card:hover .project-preview,.project-card:focus-visible .project-preview{border-color:#64784b}
+.preview-sidebar{background:#15181d;border-right:1px solid #2b3039;padding:9px 5px;min-width:0}
+.preview-brand{font-size:12px;line-height:1;font-weight:750;letter-spacing:-.8px;white-space:nowrap}
+.preview-brand span{color:#c7f36b}
+.preview-workspace{margin-top:7px;color:#929aa8;font-size:6px;white-space:nowrap;overflow:hidden}
+.preview-workspace i{display:inline-block;width:3px;height:3px;border-radius:50%;background:#81d6a3;vertical-align:middle}
+.preview-nav-label{margin:14px 0 5px;font-size:6px;color:#929aa8;letter-spacing:.35px}
+.preview-nav{display:flex;align-items:center;gap:3px;padding:4px 2px;border-radius:3px;border:1px solid #333b43;background:#242a31;min-width:0;font-size:7px;overflow:hidden}
+.preview-nav b{display:grid;place-items:center;flex:none;width:14px;height:14px;color:#c7f36b;background:#343d34;border-radius:3px;font-size:6px}.preview-nav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview-main{min-width:0}
+.preview-topbar{height:20px;border-bottom:1px solid #2b3039;display:flex;align-items:center;padding:0 7px;color:#929aa8;font-size:7px;white-space:nowrap;overflow:hidden}
+.preview-content{padding:7px;display:grid;gap:5px;min-width:0}
+.preview-title{font-size:12px;font-weight:680;line-height:1.15;letter-spacing:-.25px}
+.preview-metrics{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.preview-metrics>div,.preview-analysis,.preview-ticket{background:#191c22;border:1px solid #2b3039;border-radius:4px;min-width:0}
+.preview-metrics>div{display:flex;flex-direction:column;padding:4px 5px;gap:1px}
+.preview-metrics span{font-size:7px;color:#929aa8}.preview-metrics b{font-size:13px;line-height:1.15;font-weight:700}
+.preview-analysis,.preview-ticket{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:4px 5px;font-size:7px;white-space:nowrap;overflow:hidden}
+.preview-analysis>span:first-child,.preview-ticket>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.preview-good{color:#81d6a3}.preview-ticket-label{color:#c8cdd5;font-size:7px;font-weight:600}
+.preview-pill{border:1px solid #343b46;background:#232831;padding:1px 3px;border-radius:3px;color:#c4ccd9;font-size:6px;flex:none}
+.project-card.active .service-bottom{background:var(--project-accent);color:#172011}
+.service.project-card.active:hover .service-bottom,.service.project-card.active:focus-visible .service-bottom{background:#dcff98}
+@media(max-width:600px){.projects-section{margin-top:40px}.project-card{gap:14px}.project-preview{height:154px;max-width:100%}.preview-sidebar{padding-inline:9px}.preview-content{padding-inline:10px}.preview-brand{font-size:14px}.preview-workspace,.preview-nav-label{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.project-preview{transition:none}}
