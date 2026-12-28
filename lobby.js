@@ -131,22 +131,51 @@ function mountArtwork(canvas){
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
 
 
-// A moonlit valley drawn entirely with fixed-width characters.
-function mountValley(canvas){
+// Each glyph has a home on one wing and independent spring motion.
+function mountButterfly(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
-  const {sin,cos,abs,exp}=Math;
-  // Stable positions keep the sky continuous across resizes and tab changes.
-  const stars=Array.from({length:480},(_,i)=>({
-    u:Math.random(),v:Math.random(),phase:Math.random()*2*Math.PI,
-    layer:i%3, glyph: ['.', "'", '+', '*', ':', 'x', '.'][i%7]
-  }));
-  const ramp=' .:;!+*oO8#@';
-  let w,h,frame,last=0,t=0,x=.5,y=.4,mx=.5,my=.4,focus=.5,step,row;
-  let vx=0,vy=0,inside=false,lastMove=-Infinity,pull=0;
-  const waves=[];
+  const {sin,cos,abs,hypot,exp}=Math;
+  const upper=new Path2D('M 8 -10 C 42 -98 214 -188 294 -186 C 330 -183 258 -51 227 -19 Q 202 18 150 21 L 8 10 Z');
+  const lower=new Path2D('M 8 12 Q 107 -9 198 15 Q 243 45 202 75 Q 211 96 174 110 Q 162 136 144 127 Q 140 139 117 139 L 99 183 L 98 140 Q 71 143 60 120 Q 21 118 8 12 Z');
+  const palette=['#6a97c0','#88bfff','#a9e8f5','#ffb76a','#fff0cb'];
+  const pointer={x:0,y:0,inside:false,held:false,speed:0,last:0};
+  let w,h,size,cx,cy,scale,frame,last=0,t=0,turn=0,hover=-1,particles=[];
+  const dust=Array.from({length:160},()=>[Math.random(),Math.random(),Math.random()*6]);
+  function build(){
+    particles=[];
+    function pair(x,y,glyph,color){
+      for(const side of [-1,1])particles.push({x,y,side,glyph,color,dx:0,dy:0,vx:0,vy:0});
+    }
+    const pitch=Math.max(6.5,size/scale);
+    for(let y=-187;y<184;y+=pitch){
+      for(let x=9;x<310;x+=pitch*.62){
+        const top=ctx.isPointInPath(upper,x,y);
+        if(!top&&!ctx.isPointInPath(lower,x,y))continue;
+        const path=top?upper:lower;
+        const edge=!ctx.isPointInPath(path,x+10,y)||!ctx.isPointInPath(path,x-9,y)||
+          !ctx.isPointInPath(path,x,y+10)||!ctx.isPointInPath(path,x,y-10);
+        const r=hypot(x,y),angle=Math.atan2(y,x);
+        const vein=abs(sin(angle*(top?21:15)+r*.006));
+        const eye=top?hypot((x-219)/35,(y+105)/26):hypot((x-113)/26,(y-83)/25);
+        const band=abs(r-(top?251:154)-12*cos(angle*16));
+        const tone=.5+.5*cos(r*.044+angle*4);
+        if(edge)pair(x,y,'+',2);
+        else if(eye<.42)pair(x,y,'@',4);
+        else if(eye<.83)continue;
+        else if(eye<1.15)pair(x,y,'O',3);
+        else if(band<7)pair(x,y,'#',4);
+        else if(band<16)pair(x,y,'*',3);
+        else if(vein<.24)pair(x,y,'=',2);
+        else if(r> (top?255:155))pair(x,y,vein>.89?'o':'.',vein>.89?4:0);
+        else pair(x,y,'..:+x%#'[Math.floor(tone*6.99)],tone>.65?1:0);
+      }
+    }
+    for(let y=-46;y<92;y+=pitch)pair(3,y,y<18?'#':':',4);
+    for(let i=0;i<14;i++)pair(4+i*1.6+i*i*.25,-44-i*5,i===13?'o':'.',4);
+  }
   function schedule(){
     if(!frame&&w&&h&&!document.hidden)frame=requestAnimationFrame(draw);
   }
@@ -154,108 +183,51 @@ function mountValley(canvas){
     frame=0;
     if(!w||!h||document.hidden)return;
     const still=reduced.matches;
-    if(!still&&now-last<(now-lastMove<900||waves.length?16:60)){schedule();return}
-    const dt=Math.min(90,now-last);last=now;
-    const ease=still?1:1-Math.exp(-dt/320);
-    if(!still)t+=dt*.001;
-    // Spring in small time steps to stay stable after a slow frame.
-    if(still){
-      x=.5;y=.4;vx=vy=pull=0;waves.length=0;
-    }else{
-      for(let remaining=dt;remaining>0;remaining-=8){
-        const delta=Math.min(8,remaining)/1000;
-        vx+=((mx-x)*190-vx*21)*delta;
-        vy+=((my-y)*190-vy*21)*delta;
-        x+=vx*delta;y+=vy*delta;
-      }
-      pull+=((inside?1:0)-pull)*(1-exp(-dt/110));
-      while(waves.length&&t-waves[0].start>1.15)waves.shift();
-    }
-    const active=links.findIndex(link=>link.matches(':hover,:focus-visible'));
-    focus+=((active<0?.5:(active+.5)/links.length)-focus)*ease;
-    const mobile=w<=760;
-    const horizon=h*(mobile?.398:.562);
-    const radius=Math.min(w*.145,h*(mobile?.092:.13));
-    const moonX=w*(.5+(x-.5)*.31+(focus-.5)*.39);
-    const moonY=h*(mobile?.272:.366)+(y-.4)*radius*.72;
+    if(!still&&now-last<16){schedule();return}
+    const dt=Math.min(.04,Math.max(0,(now-last)/1000));last=now;
+    if(!still)t+=dt;
+    const mobile=w<=760,base=h*(mobile?.296:.398);
+    const active=pointer.inside&&!still;
+    const aim=hover<0?.5:(hover+.5)/links.length;
+    const gain=pointer.held?.85:.22;
+    const tx=w*(.5+(aim-.5)*.54)+(active?(pointer.x-w*.5)*gain:0);
+    const ty=base+(active?(pointer.y-base)*gain*.66:0)+7*sin(t*1.4);
+    const ease=still?1:1-exp(-dt*5);
+    const margin=Math.min(w*.49,scale*330);
+    cx+=(Math.max(margin,Math.min(w-margin,tx))-cx)*ease;
+    const ceiling=Math.min(base,72+scale*212);
+    cy+=(Math.max(ceiling,Math.min(base*1.17,ty))-cy)*ease;
+    turn+=((active?(pointer.x/w-.5)*.22:0)-turn)*ease;
+    const beat=.5+.5*sin(t*2.5+.72*sin(t*1.9));
+    const flap=still?1:1-(pointer.held?.48:.22)*beat**3;
     ctx.fillStyle='#06080e';ctx.fillRect(0,0,w,h);
-    const density=Math.min(stars.length,Math.ceil(w*horizon/1900));
-    const skyline=new Float32Array(Math.ceil(w/step));
-    for(let i=0;i*step<w;i++){
-      const px=(i+.5)*step,u=px/w,dx=(px-moonX)/radius;
-      const ridges=[];
-      for(let k=0;k<3;k++){
-        const a=u+(x-.5)*.064*(k+1)+k*1.8+.005*sin(t*.28+k);
-        const noise=.039*sin(14*a)+.021*cos(31*a)+.009*sin(81*a)+.004*cos(181*a);
-        ridges.push(horizon-(y-.4)*radius*.12*(k+1)-h*(mobile?.6:1)*(.035+.32*abs(u-.5)+noise-.046*k));
-      }
-      skyline[i]=Math.min(...ridges);
-      for(let j=0;j*row<horizon+h*.21;j++){
-        const py=(j+.5)*row,v=py/h,dy=(py-moonY)/radius;
-        const hash=(Math.imul(i,374761393)+Math.imul(j,668265263))|0;
-        const grain=(Math.imul(hash^(hash>>>13),1274126177)>>>0)/4294967296;
-        let intensity=0,color='#9ecbff',symbol='';
-        if(py<horizon){
-          const d=Math.sqrt(dx*dx+dy*dy);
-          if(d<1){
-            intensity=.86+.09*sin(dx*7+sin(dy*6+t*.22))+.11*grain;
-            color='#fff0d2';
-          }else if(d<1.65){
-            intensity=.32*exp(-4*(d-1))+.065*grain;
-            color='#f4dab2';
-          }
-          for(let k=0;k<3;k++){
-            const depth=(py-ridges[k])/h;
-            if(depth<0)continue;
-            symbol='';
-            color=['#aecfff','#7ea7dc','#6284ae'][k];
-            intensity=(.79-k*.13)*exp(-depth*17)*(.63+.37*grain)+.055;
-          }
-        }else{
-          const depth=(py-horizon)/h;
-          let wake=0;
-          for(const wave of waves){
-            const age=t-wave.start;
-            const offset=px-wave.u*w;
-            if(abs(offset)>age*200+46)continue;
-            const dy=(py-wave.v*h)*2.5;
-            const ring=Math.sqrt(offset*offset+dy*dy)-age*200;
-            if(abs(ring)<46)wake+=cos(ring*.14)*exp(-ring*ring/760)*(1-age/1.15);
-          }
-          const ripple=wake*2.1+sin(i*.46+j*7+t*1.5)+.55*cos(i*.21-j*4+t);
-          const shine=exp(-abs(dx+ripple*.24)*(2.1+depth*6));
-          intensity=(.16+.12*ripple+.78*shine+.15*grain)*Math.max(0,1-depth/(mobile?.125:.207));
-          color=shine>.35?'#ffe6c2':'#94b9e9';
-          symbol='  ..--~=+*#'[Math.min(10,Math.max(0,Math.floor(intensity*11)))];
-        }
-        if(intensity<.08)continue;
-        ctx.globalAlpha=Math.min(1,intensity*1.5)*Math.min(1,Math.max(0,(v-.08)*14));
-        ctx.fillStyle=color;
-        ctx.fillText(symbol||ramp[Math.min(ramp.length-1,Math.floor(intensity*ramp.length))],px,py);
-      }
+    ctx.fillStyle='#a6dfff';
+    for(const [u,v,a] of dust){
+      ctx.globalAlpha=.32+.23*sin(t+a);
+      ctx.fillText(a>5?'+':'.',(u*w+8*t+a*6)%w,v*h*.72+7*cos(t+a));
     }
-    ctx.fillStyle='#c9e3ff';
-    for(let layer=0;layer<3;layer++){
-      const speed=[3,7,14][layer];
-      ctx.font=(row+layer)+'px Consolas, monospace';
-      for(let i=layer;i<density;i+=3){
-        const {u,v,phase,glyph}=stars[i];
-        let sx=(u*w+t*speed+(x-.5)*speed*8+w) % w;
-        let sy=v*horizon+sin(t*.36+phase)*speed+(y-.4)*speed*5;
-        const dx=sx-x*w,dy=sy-y*h;
-        const push=pull*(.8+layer*.4)*exp(-(dx*dx+dy*dy)/9400);
-        sx+=dx*push;sy+=dy*push;
-        if(sx<0||sx>=w)continue;
-        const edge=skyline[Math.floor(sx/step)]-sy;
-        const distance=Math.hypot(sx-moonX,sy-moonY)-radius;
-        const fade=Math.min(1,edge/24,distance/30,(sy-48)/48);
-        if(fade<=0)continue;
-        ctx.globalAlpha=fade*(.46+.14*layer+.21*sin(t*(1+layer*.4)+phase));
-        ctx.fillText(glyph,sx,sy);
-      }
-    }
-    ctx.font=row+'px Consolas, monospace';
     ctx.globalAlpha=1;
+    const c=cos(turn),s=sin(turn);
+    for(const p of particles){
+      const x=p.side*p.x*scale*flap,y=scale*(p.y-(1-flap)*p.x*.36);
+      const homeX=cx+x*c-y*s,homeY=cy+y*c+x*s;
+      if(still){p.dx=p.dy=p.vx=p.vy=0}
+      else{
+        const dx=homeX+p.dx-pointer.x,dy=homeY+p.dy-pointer.y;
+        const d2=dx*dx+dy*dy;
+        if(active&&d2<16000){
+          const force=(1-d2/16000)**2*dt;
+          const swirl=pointer.speed*145+(pointer.held?105:0);
+          p.vx+=(dx*98-dy*swirl)*force;
+          p.vy+=(dy*98+dx*swirl)*force;
+        }
+        p.vx-=(p.dx*34+p.vx*8)*dt;p.vy-=(p.dy*34+p.vy*8)*dt;
+        p.dx+=p.vx*dt;p.dy+=p.vy*dt;
+      }
+      ctx.fillStyle=palette[p.color];
+      ctx.fillText(p.glyph,homeX+p.dx,homeY+p.dy);
+    }
+    pointer.speed*=exp(-dt*5);
     if(!still)schedule();
   }
   new ResizeObserver(()=>{
@@ -264,27 +236,42 @@ function mountValley(canvas){
     if(!w||!h)return;
     const ratio=Math.min(devicePixelRatio,2);
     canvas.width=w*ratio;canvas.height=h*ratio;
+    scale=Math.min(w/710,h/(w<=760?1100:700));
+    size=Math.max(7,Math.min(12,scale*8));
+    cx=w*.5;cy=h*(w<=760?.296:.398);
+    build();
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    row=Math.max(7,Math.min(11,w/145));step=row*.62;
-    ctx.font=row+'px Consolas, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-    last=0;draw(Math.max(60,performance.now()));
+    ctx.font=size+'px Consolas, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    last=0;draw(Math.max(16,performance.now()));
   }).observe(canvas);
-  for(const link of links){
-    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,schedule);
+  function move(e){
+    if(!w||!h||reduced.matches)return;
+    const now=performance.now();
+    const distance=hypot(e.clientX-pointer.x,e.clientY-pointer.y);
+    if(pointer.inside)pointer.speed=Math.max(pointer.speed,Math.min(2,distance/Math.max(8,now-pointer.last)));
+    Object.assign(pointer,{inside:true,x:e.clientX,y:e.clientY,last:now});
   }
-  window.addEventListener('pointermove',e=>{
-    if(reduced.matches||!w||!h)return;
-    mx=e.clientX/w;my=e.clientY/h;inside=true;lastMove=performance.now();
-    const water=w<=760?.398:.562;
-    if(my>=water&&my<water+(w<=760?.125:.207)&&t-(waves.at(-1)?.start??-1)>.12){
-      waves.push({u:mx,v:my,start:t});
+  window.addEventListener('pointermove',move);
+  window.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('a,button')||!w||!h||reduced.matches)return;
+    move(e);pointer.held=true;
+    for(const p of particles){
+      const a=Math.random()*Math.PI*2,force=250+Math.random()*780;
+      p.vx+=cos(a)*force;p.vy+=sin(a)*force;
     }
   });
-  function resetPointer(){inside=false;mx=.5;my=.4}
-  document.addEventListener('pointerleave',resetPointer);
-  window.addEventListener('blur',resetPointer);
-  window.addEventListener('pointerup',e=>{if(e.pointerType==='touch')resetPointer()});
+  function release(e){
+    pointer.held=false;
+    if(e.type!=='pointerup'||e.pointerType==='touch')pointer.inside=false;
+  }
+  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,release);
+  document.addEventListener('pointerleave',release);
+  for(const link of links){
+    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,()=>{
+      hover=links.findIndex(item=>item.matches(':hover,:focus-visible'));schedule();
+    });
+  }
   reduced.addEventListener('change',schedule);
   document.addEventListener('visibilitychange',schedule);
 }
-mountValley($('sculpture'));
+mountButterfly($('sculpture'));
