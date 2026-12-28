@@ -12,20 +12,32 @@ header{top:4%;gap:16px}header div{display:flex;gap:2.4vw}
 button,a{pointer-events:auto;color:inherit;background:none;border:0;text-decoration:none;padding:0;font:inherit;cursor:pointer;text-shadow:0 2px 9px #06182e}
 button:hover,a:hover,button:focus-visible,a:focus-visible{color:var(--accent,#ffbd8e)}
 #home{font-size:clamp(21px,2.3vw,40px);letter-spacing:-.05em}
-nav{bottom:15%;left:5%;right:5%;font-size:clamp(23px,2.8vw,58px);letter-spacing:-.04em}
-nav>*{display:flex;gap:.42em;align-items:center;border-bottom:1px solid #ffefceaa;padding:0 0 .34em;transition:transform .4s,color .35s}
-nav>*:after{content:'\2197';font: .66em system-ui;transition:transform .35s}
-nav>*:is(:hover,:focus-visible){transform:translateY(-6px)}
-nav>*:is(:hover,:focus-visible):after{transform:translate(4px,-4px)}
-output{position:fixed;bottom:8%;width:100%;text-align:center;font:13px system-ui;pointer-events:none}
-@media(max-width:720px){header{font-size:13px;flex-wrap:wrap;top:22px}header div{gap:13px}nav{display:grid;grid-template-columns:auto auto;gap:24px 6px;bottom:12%;font-size:clamp(17px,4.65vw,28px)}nav>*{justify-content:space-between}}
-@media(prefers-reduced-motion:reduce){nav>*,nav>*:after{transition:none}}
-#tones{position:fixed;bottom:2%;left:50%;transform:translateX(-50%);display:flex;align-items:center;border-radius:32px;background:#0004;padding:0 8px}
-#tones button{display:grid;place-items:center;width:40px;height:42px;border-radius:50%}
-#tones span{width:19px;height:19px;border-radius:50%;background:var(--sample);box-shadow:0 0 0 1px #ffffff38}
-#tones button[aria-pressed=true] span,#tones button:hover span{outline:1px solid white;outline-offset:4px}
-#tones button:is(:hover,:focus-visible)::after{content:attr(aria-label);position:absolute;bottom:100%;background:#050911ee;padding:5px 10px;border-radius:6px;font:13px system-ui;white-space:nowrap;color:white}
-@media(max-height:530px){nav{bottom:23%}#tones{bottom:1%}}
+nav{bottom:10%;display:grid;grid-template-columns:43% 29%;align-items:start;gap:0}
+nav h2{margin:0 0 14px;color:#ffd29e;font:500 12px/1.5 system-ui;letter-spacing:.2em;text-transform:uppercase}
+.destinations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(14px,2vw,36px)}
+nav :is(button,a){position:relative;display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;border-top:1px solid #fbe6c84d;min-height:clamp(58px,7.6vh,86px);font-size:clamp(18px,1.85vw,36px);letter-spacing:-.04em}
+nav :is(button,a)::before{content:'';position:absolute;inset:-1px 0 auto;height:1px;background:#ffca8c;transform:scaleX(0);transform-origin:left}
+nav :is(a,button:enabled)::after{content:'\2197';font:.69em system-ui;color:#ffd29e}
+nav :is(a,button:enabled):is(:hover,:focus-visible)::before{transform:scaleX(1)}
+nav :is(a,button:enabled):is(:hover,:focus-visible)::after{transform:translate(-4px,-3px)}
+nav button:disabled{color:#d4d9dd;cursor:default}
+small{font:11px system-ui;color:#b3c3d1;letter-spacing:0}
+#projects a{font-size:clamp(32px,3.4vw,64px);min-height:clamp(116px,15.2vh,172px)}
+output{position:fixed;bottom:3%;width:100%;text-align:center;font:13px system-ui;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){nav :is(button,a),nav :is(button,a)::before,nav :is(button,a)::after{transition:transform .35s,color .35s}}
+@media(max-width:960px){
+ nav{grid-template-columns:52% 27%}
+ nav :is(button,a){font-size:18px}
+}
+@media(max-width:720px){
+ header{font-size:13px;flex-wrap:wrap;top:22px}header div{gap:13px}
+ nav{grid-template-columns:100%;gap:24px;bottom:8%}
+ nav h2{font-size:10px;margin-bottom:7px}
+ nav :is(button,a),#projects a{font-size:clamp(16px,4.7vw,23px);min-height:52px}
+ small{font-size:10px}
+}
+@media(max-width:400px){nav button:disabled{display:grid;align-content:center;gap:2px}}
+@media(max-height:480px){nav{bottom:6%;gap:10px}nav :is(button,a),#projects a{min-height:42px}nav h2{margin-bottom:4px}output{bottom:0}}
 </style>
 <canvas aria-hidden="true"></canvas>
 <header><button id="home">bisqwitt.dev</button><div>
@@ -33,12 +45,20 @@ output{position:fixed;bottom:8%;width:100%;text-align:center;font:13px system-ui
 <a href="https://bisqwitt.dev/analytics">Analytics</a>
 <button id="logout">Abmelden</button></div></header>
 <nav aria-label="Workspace">
-<a href="https://codex-hub.bisqwitt.dev/">Codex Hub</a>
-<a href="https://storage.bisqwitt.dev/">Cloud-Speicher</a>
+<section aria-labelledby="services">
+<h2 id="services">Dienste</h2>
+<div class="destinations">
+<button disabled>Zugang zum PC <small>Geplant</small></button>
+<a href="https://codex-hub.bisqwitt.dev/">CodexHub</a>
+<a href="https://storage.bisqwitt.dev/">CloudSpeicher</a>
 <button id="ssh">SSH Terminal</button>
+</div>
+</section>
+<section id="projects" aria-labelledby="projects-title">
+<h2 id="projects-title">Projekte</h2>
 <a href="https://buglab.bisqwitt.dev/">BugLab</a>
+</section>
 </nav>
-<div id="tones" role="group" aria-label="Farbpalette"></div>
 <output></output>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -95,36 +115,11 @@ function lake(width,height){
  }
  return {field,cols,cell,advance,stroke};
 }
-const palettes={
- 'Abendgold':'091828 12344b 071d32 030b19 5690b1 80cee3 bbf7ff ed936e ffbe80 fff4ce',
- 'Mondlicht':'101323 2c3850 142034 060914 66748e b1cbdf e2fbff 99b8dd d5eaff ffffff',
- 'Jade':'031818 0b403c 042621 010f12 288778 52caa4 c3ffe3 7bd9ba b1f3cc ffebbc',
- 'Sakura':'1c102a 452541 260f29 100817 915a81 d795b5 fbe6ff ff82a1 ffafad fff0dc',
- 'Polarlicht':'070f21 172456 121532 050819 595cc5 998bff cbcaff 22c4bf 5bf7dc d3fff1',
- 'Kupfer':'1c0e0c 4b221e 28130f 0c0706 974433 d88656 ffdabb ff7630 ffb044 fff2bf'
-};
-let theme='Abendgold';
-try{const saved=localStorage.getItem('tide.palette');if(Object.hasOwn(palettes,saved))theme=saved}catch{}
-const tones=document.querySelector('#tones');
-for(const [name,hex] of Object.entries(palettes)){
- const btn=document.createElement('button'),sample=document.createElement('span');
- const colors=hex.split(' ');
- btn.setAttribute('aria-label',name);
- sample.style.setProperty('--sample','linear-gradient(135deg,#'+colors[8]+' 45%,#'+colors[4]+' 48%)');
- btn.append(sample);tones.append(btn);
- btn.onclick=()=>{
-   theme=name;
-   try{localStorage.setItem('tide.palette',name)}catch{}
-   prepare();paint(performance.now(),true);
- };
-}
+const colors='091828 12344b 071d32 030b19 5690b1 80cee3 bbf7ff ed936e ffbe80 fff4ce'.split(' ').map(c=>'#'+c);
 let trail=null,background,ratio,unit,budget=17500,slow=0;
 let buffer,pixels,base,tiles;
 // Rasterise the six symbols once and retain only the inked pixels.
 function prepare(){
- const colors=palettes[theme].split(' ').map(c=>'#'+c);
- document.body.style.setProperty('--accent',colors[8]);
- for(const btn of tones.children)btn.setAttribute('aria-pressed',String(btn.getAttribute('aria-label')===theme));
  background=ctx.createLinearGradient(0,0,0,H);
  [0,.35,.7,1].forEach((at,i)=>background.addColorStop(at,colors[i]));
  ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
@@ -224,7 +219,7 @@ function paint(now,force=false){
 window.onpointermove=e=>{
  if(reduce.matches)return;
  px=e.clientX/W;py=e.clientY/H;
- if(e.target.closest('#tones')){trail=null;return}
+ if(e.target.closest('button,a')){trail=null;return}
  const points=e.getCoalescedEvents?.()||[];
  for(const point of points.length?points:[e]){
    const X=point.clientX,Y=point.clientY;
