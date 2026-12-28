@@ -37,12 +37,9 @@ output{position:fixed;bottom:4%;width:100%;text-align:center;font:13px system-ui
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const {sin,cos,exp,abs,hypot}=Math;
-let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5,hover=-1,lights=0,press=false,charge=0;
+let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5,hover=-1,lights=0;
 const waves=[];
-let portal,journey;
-const veil=document.createElement('div');
-veil.style.cssText='position:fixed;inset:0;background:#fff1d8;opacity:0;pointer-events:none';
-document.body.append(veil);
+let portal;
 function resize(){
  W=innerWidth;H=innerHeight;const ratio=Math.min(2,devicePixelRatio);
  canvas.width=W*ratio;canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -101,14 +98,13 @@ function paint(now,force=false){
  if(force!==true&&now-last<31)return;
  const dt=Math.min(.06,Math.max(0,(now-last)/1000));last=now;
  if(!still)T+=dt;
- const ease=journey?0:still?1:1-exp(-dt*6);
+ const ease=still?1:1-exp(-dt*6);
  x+=((still?.5:px)-x)*ease;y+=((still?.5:py)-y)*ease;
  lights+=((hover<0?0:1)-lights)*ease;
- if(!journey)charge=still?0:Math.min(1,Math.max(0,charge+dt*(press?.8:-.6)));
  const small=W<720,sea=Math.round(H*(small?.51:.566)/S)*S;
- const pulse=1+.13*sin(T*1.44)+.055*sin(T*2.63)+.35*lights+.52*charge;
- const high=Math.min(H*.21,W*.265)*(1+lights*.075+charge*.3);
- const cx=W*(.5+(x-.5)*.035),half=high*(.27+charge*.12);
+ const pulse=1+.13*sin(T*1.44)+.055*sin(T*2.63)+.35*lights;
+ const high=Math.min(H*.21,W*.265);
+ const cx=W/2,half=high*.27;
  portal={cx,sea,half,high};
  const bg=ctx.createLinearGradient(0,0,0,H);
  for(const [at,col] of [[0,'#07152c'],[.32,'#203a58'],[sea/H-.025,'#63718b'],[sea/H+.002,'#142d48'],[.83,'#07192d'],[1,'#030c18']])bg.addColorStop(at,col);
@@ -203,68 +199,24 @@ function paint(now,force=false){
  lightPass(cx,sea,half,high,pulse);
 }
 function ripple(a,b,strength=1.5){
- if(reduce.matches||journey)return;
+ if(reduce.matches)return;
  const depth=Math.max(0,(b-portal.sea)/(H-portal.sea));
  waves.push({x:a,y:Math.max(b,portal.sea),t:T,strength,aspect:3.8-depth*2.1,speed:155+depth*115});
  if(waves.length>7)waves.shift();
 }
-function overDoor(e){
- return abs(e.clientX-portal.cx)<=portal.half+6&&e.clientY>=portal.sea-portal.high&&e.clientY<=portal.sea;
-}
 window.onpointermove=e=>{
- if(journey)return;
  px=e.clientX/W;py=e.clientY/H;
- canvas.style.cursor=overDoor(e)?'pointer':'default';
  if(e.clientY>portal.sea&&T-(waves.at(-1)?.t??-1)>.115)ripple(e.clientX,e.clientY,.85);
 };
-canvas.onpointerdown=e=>{press=true;ripple(e.clientX,e.clientY,2.6)};
-canvas.onclick=e=>{if(overDoor(e))enter()};
-window.onpointerup=window.onpointercancel=window.onblur=()=>{press=false};
 document.querySelectorAll('nav>*').forEach((el,i)=>{
  el.onpointerenter=el.onfocus=()=>{hover=i;const r=el.getBoundingClientRect();ripple(r.left+r.width/2,r.top)};
  el.onpointerleave=el.onblur=()=>hover=-1;
 });
 let timer;
 function note(text){clearTimeout(timer);document.querySelector('output').textContent=text;timer=setTimeout(()=>document.querySelector('output').textContent='',3500)}
-function resetJourney(){
- if(!journey)return;
- for(const animation of journey)animation.cancel();
- journey=null;press=false;hover=-1;
-}
-async function enter(link){
- if(journey)return;
- const url=link?.href;
- if(!reduce.matches){
-   const {cx,sea,high,half}=portal;
-   const dx=W/2-cx,dy=H/2-(sea-high*.5);
-   const end=Math.max(W/(2*half),H/high)*1.16;
-   canvas.style.transformOrigin=cx+'px '+(sea-high*.5)+'px';
-   const frames=Array.from({length:61},(_,i)=>i/60).map(p=>({
-     offset:p,transform:'translate('+dx*p+'px,'+dy*p+'px) scale('+(1/(1-(1-1/end)*p**1.32))+')'
-   }));
-   const options={duration:1430,fill:'forwards'};
-   journey=[
-     canvas.animate(frames,options),
-     ...[...document.querySelectorAll('header,nav,output')].map(el=>el.animate([{opacity:1},{opacity:0}],{duration:290,fill:'forwards'})),
-     veil.animate([{opacity:0},{offset:.72,opacity:.03},{offset:.94,opacity:.39},{opacity:1}],options)
-   ];
-   try{await journey[0].finished}catch{return}
- }
- if(url){location.assign(url);return}
- resetJourney();
- if(!reduce.matches)veil.animate([{opacity:1},{opacity:0}],{duration:650});
- if(link)note('Vorschau · SSH ist nur im angemeldeten Hub verfügbar.');
-}
-for(const el of document.querySelectorAll('nav > *,header a')){
- el.addEventListener('click',event=>{
-   if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-   event.preventDefault();enter(el);
- });
-}
-window.addEventListener('pageshow',resetJourney);
-window.addEventListener('keydown',e=>{if(e.key==='Escape')resetJourney()});
+document.querySelector('#ssh').onclick=()=>note('Vorschau · SSH ist nur im angemeldeten Hub verfügbar.');
 document.querySelector('#logout').onclick=()=>note('Vorschau · Deine Anmeldung bleibt unverändert.');
-document.querySelector('#home').onclick=()=>{px=py=.5;ripple(W/2,H*.55)};
+document.querySelector('#home').onclick=()=>{px=py=.5};
 window.onresize=resize;reduce.onchange=resize;resize();
 </script>
 </html>
