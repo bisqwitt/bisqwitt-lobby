@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tide / bisqwitt.dev</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071526;color:#fff2dd;font:18px Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header,nav{position:fixed;display:flex;align-items:center;justify-content:space-between;left:4%;right:4%;pointer-events:none}
+header{top:4%;gap:16px}header div{display:flex;gap:2.4vw}
+button,a{pointer-events:auto;color:inherit;background:none;border:0;text-decoration:none;padding:0;font:inherit;cursor:pointer;text-shadow:0 2px 9px #06182e}
+button:hover,a:hover,button:focus-visible,a:focus-visible{color:#ffbd8e}
+#home{font-size:clamp(21px,2.3vw,40px);letter-spacing:-.05em}
+nav{bottom:15%;left:5%;right:5%;font-size:clamp(23px,2.8vw,58px);letter-spacing:-.04em}
+nav>*{display:flex;gap:.42em;align-items:center;border-bottom:1px solid #ffefceaa;padding:0 0 .34em;transition:transform .4s,color .35s}
+nav>*:after{content:'\2197';font: .66em system-ui;transition:transform .35s}
+nav>*:is(:hover,:focus-visible){transform:translateY(-6px)}
+nav>*:is(:hover,:focus-visible):after{transform:translate(4px,-4px)}
+output{position:fixed;bottom:4%;width:100%;text-align:center;font:13px system-ui;pointer-events:none}
+@media(max-width:720px){header{font-size:13px;flex-wrap:wrap;top:22px}header div{gap:13px}nav{display:grid;grid-template-columns:auto auto;gap:24px 6px;bottom:12%;font-size:clamp(17px,4.65vw,28px)}nav>*{justify-content:space-between}}
+@media(prefers-reduced-motion:reduce){nav>*,nav>*:after{transition:none}}
+</style>
+<canvas aria-hidden="true"></canvas>
+<header><button id="home">bisqwitt.dev</button><div>
+<a href="https://monitoring.bisqwitt.dev/">Monitoring</a>
+<a href="https://bisqwitt.dev/analytics">Analytics</a>
+<button id="logout">Abmelden</button></div></header>
+<nav aria-label="Workspace">
+<a href="https://codex-hub.bisqwitt.dev/">Codex Hub</a>
+<a href="https://storage.bisqwitt.dev/">Cloud-Speicher</a>
+<button id="ssh">SSH Terminal</button>
+<a href="https://buglab.bisqwitt.dev/">BugLab</a>
+</nav>
+<output></output>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const {sin,cos,exp,abs,hypot}=Math;
+let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5;
+// Damped height field. A cell covers half as much screen height as width
+// to account for the viewing angle over the lake.
+let water;
+function lake(width,height){
+ const cell=Math.max(4,width/380,height/240);
+ const cols=Math.ceil(width/cell)+4,rows=Math.ceil(height*2/cell)+4;
+ const field=new Float32Array(cols*rows),velocity=field.slice(),drag=field.slice();
+ let elapsed=0;
+ for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
+   const edge=Math.min(i,j,cols-1-i,rows-1-j);
+   drag[j*cols+i]=.987-.23*Math.max(0,1-edge/13)**2;
+ }
+ function advance(dt){
+   elapsed+=Math.min(.1,dt);
+   while(elapsed>=1/90){
+     elapsed-=1/90;
+     for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
+       const k=j*cols+i;
+       const lap=field[k-1]+field[k+1]+field[k-cols]+field[k+cols]-4*field[k];
+       velocity[k]=(velocity[k]+.245*lap)*drag[k];
+     }
+     for(let k=0;k<field.length;k++)field[k]+=velocity[k];
+   }
+ }
+ // Push a bow wave ahead of the moving pointer and leave a trough behind.
+ // Integrate along the entire stroke, including gaps between pointer events.
+ function stroke(x0,y0,x1,y1,ms){
+   const dx=(x1-x0)/cell,dy=(y1-y0)*2/cell;
+   const distance=Math.hypot(dx,dy);
+   if(distance<.001)return;
+   const steps=Math.ceil(distance);
+   const speed=Math.min(1,distance*cell/Math.max(ms,1)/1.5);
+   const strength=(.11+.34*speed)*distance/steps;
+   for(let n=0;n<steps;n++){
+     const q=(n+.5)/steps;
+     const x=2+x0/cell+dx*q,y=2+y0*2/cell+dy*q;
+     for(let j=Math.max(1,Math.ceil(y-8));j<=Math.min(rows-2,y+8);j++){
+       for(let i=Math.max(1,Math.ceil(x-8));i<=Math.min(cols-2,x+8);i++){
+         const a=i-x,b=j-y,r=(a*a+b*b)/14;
+         if(r>4.5)continue;
+         const forward=(a*dx+b*dy)/distance;
+         const k=j*cols+i;
+         const force=strength*Math.exp(-r)*(.23*forward+.58*(r-1));
+         velocity[k]=Math.max(-1.35,Math.min(1.35,velocity[k]+force));
+       }
+     }
+   }
+ }
+ return {field,cols,cell,advance,stroke};
+}
+let trail=null,background;
+function resize(){
+ W=innerWidth;H=innerHeight;
+ const ratio=Math.min(2,devicePixelRatio);
+ canvas.width=W*ratio;canvas.height=H*ratio;
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ S=Math.max(7,Math.sqrt(W*H/32000));D=S*.64;
+ ctx.font=S+'px Consolas,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+ water=lake(W,H);trail=null;
+ background=ctx.createLinearGradient(0,0,0,H);
+ background.addColorStop(0,'#091828');background.addColorStop(.35,'#12344b');
+ background.addColorStop(.7,'#071d32');background.addColorStop(1,'#030b19');
+ paint(performance.now(),true);
+}
+function paint(now,force=false){
+ cancelAnimationFrame(frame);
+ const still=reduce.matches;
+ if(!still)frame=requestAnimationFrame(paint);
+ if(!force&&now-last<31)return;
+ const dt=Math.min(.065,(now-last)/1000);last=now;
+ if(!still){T+=dt;water.advance(dt)}
+ const ease=1-exp(-dt*3);
+ x+=(px-x)*ease;y+=(py-y)*ease;
+ const {field,cols,cell}=water;
+ ctx.globalAlpha=1;ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
+ const center=W*(.53+.06*(x-.5));
+ for(let j=0;j*S<H;j++){
+   const Y=(j+.5)*S,v=Y/H;
+   const z=Math.log(1+v*3.5);
+   const row=(2+Math.round(Y*2/cell))*cols;
+   const width=W*(.065+.12*v);
+   const drift=sin(z*23-T*.7)+.5*cos(z*47+T*1.1);
+   const fade=.35+.65*sin(v*Math.PI);
+   for(let i=0;i*D<W;i++){
+     const X=(i+.5)*D,u=X/W,k=row+2+Math.round(X/cell);
+     const sx=Math.tanh((field[k+1]-field[k-1])*.72);
+     const sy=Math.tanh((field[k+cols]-field[k-cols])*.72);
+     const height=Math.tanh(field[k]*.47);
+     const crest=Math.min(1,abs(sx)+abs(sy));
+     const a=sin(z*39+u*7-T*1.44+1.7*sin(11*u+z*6+T*.51+(y-.5)*.4));
+     const b=cos(z*82-T*2.21+u*29+2.5*cos(u*15+T*.6));
+     const c=sin(z*131+u*65+T*1.41+a*2+b);
+     const slope=.49*a+.29*b+.22*c+sy*.95;
+     const r=(X-center)/width+.33*drift+.7*b+.35*c+sx*1.8;
+     const reflection=exp(-r*r)*exp(-v*1.9);
+     const glow=reflection*Math.max(0,.53+slope*1.21+c*.22);
+     const white=Math.max(0,slope*.46+.12+crest*.32);
+     const light=glow+white;
+     ctx.fillStyle=glow>.62?'#fff4ce':glow>.25?'#ffbe80':glow>.095?'#ed936e':crest>.28?'#bbf7ff':white>.37?'#80cee3':'#5690b1';
+     ctx.globalAlpha=Math.min(1,(.11+light*.82+crest*.3)*fade);
+     const glyph=light>1.2?'#':light>.89?'+':light>.68?'=':light>.43?'~':light>.23?'-':'.';
+     const scatter=still?0:Math.max(0,1-T/1.45)**3;
+     ctx.fillText(glyph,X+scatter*W*.18*sin(i*5+j),Y+S*(.32*slope+.6*height)+scatter*H*.24*cos(j*8+i));
+   }
+ }
+ ctx.globalAlpha=1;
+}
+window.onpointermove=e=>{
+ if(reduce.matches)return;
+ px=e.clientX/W;py=e.clientY/H;
+ const points=e.getCoalescedEvents?.()||[];
+ for(const point of points.length?points:[e]){
+   const X=point.clientX,Y=point.clientY;
+   if(Y<0){trail=null;continue}
+   if(trail&&point.timeStamp-trail.time<200){
+     water.stroke(trail.X,trail.Y,X,Y,point.timeStamp-trail.time);
+   }
+   trail={X,Y,time:point.timeStamp};
+ }
+};
+function endStroke(){trail=null}
+document.addEventListener('pointerleave',endStroke);
+window.addEventListener('blur',endStroke);
+window.addEventListener('pointercancel',endStroke);
+window.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')endStroke()});
+let timer;
+function note(text){clearTimeout(timer);document.querySelector('output').textContent=text;timer=setTimeout(()=>document.querySelector('output').textContent='',3500)}
+document.querySelector('#ssh').onclick=()=>note('Vorschau · SSH ist nur im angemeldeten Hub verfügbar.');
+document.querySelector('#logout').onclick=()=>note('Vorschau · Deine Anmeldung bleibt unverändert.');
+document.querySelector('#home').onclick=()=>{px=py=.5};
+window.onresize=resize;reduce.onchange=resize;resize();
+</script>
+</html>
