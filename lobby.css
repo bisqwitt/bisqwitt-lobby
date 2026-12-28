@@ -180,29 +180,57 @@ body:has(#dashboard:not([hidden])) {--bg:#07090e;--text:#f4f6fa;--accent:#a6dfff
 #hubMenu .monitor-button span {display:inline}
 #hubMenu .monitor-button svg {display:none}
 #hubMenu .logout-button {grid-column:1/-1}
-#hubMenu .section-title {margin:0 0 9px}
-#hubMenu .projects-section {margin-top:20px}
-#hubMenu .services {display:block}
-#hubMenu h3 {font-size:21px}
-#hubMenu :is(.service,.project-card) {padding:12px 0}
 .stage {position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
 #sculpture {position:absolute;width:100%;height:100%}
-.tools-section,.projects-section {position:relative;min-width:0}
-.section-title {font:11px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:.19em;color:#b6bfcb;margin:0 0 16px}
-.services {display:grid;grid-template-columns:repeat(3,1fr);gap:2vw}
-.service,.project-card {position:relative;display:block;width:100%;padding:18px 0;background:none;border:0;border-top:1px solid #ffffff42;text-align:left;color:inherit}
-.project-info,.service {display:flex;justify-content:space-between;align-items:center}
-.workspace-layout h3 {margin:0;font:400 clamp(19px,2.25vw,34px)/1.18 Arial,sans-serif;letter-spacing:-.055em}
-.tool-arrow {font:20px 'Segoe UI Symbol',sans-serif;color:#b6bfcb;transition:transform .4s}
-:is(.service,.project-card)::before {content:'';position:absolute;inset:-1px 0 auto;height:1px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .45s}
-:is(.service,.project-card):is(:hover,:focus-visible)::before {transform:scaleX(1)}
-:is(.service,.project-card):is(:hover,:focus-visible) {color:var(--accent)}
-:is(.service,.project-card):is(:hover,:focus-visible) .tool-arrow {transform:translate(3px,-4px)}
+
+.constellation .section-title,.constellation .tool-arrow {display:none}
+.constellation :is(.service,.project-card) {
+  position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);
+  width:54px;height:54px;border:0;border-radius:50%;padding:0;
+  background:radial-gradient(circle,#fff 0 6%,var(--star) 10%,transparent 55%);
+  color:var(--star);box-shadow:0 0 60px -8px var(--star);
+}
+.services a:first-child {--x:29%;--y:34%;--star:#be91ff}
+.services a:nth-child(2) {--x:71%;--y:26%;--star:#54ffdf}
+#openSsh {--x:22%;--y:72%;--star:#e5f4ff}
+.buglab-card {--x:69%;--y:68%;--star:#ffc55c}
+.constellation :is(.service,.project-card)::before {
+  content:'';position:absolute;inset:3px;border:1px solid currentColor;border-radius:50%;
+  opacity:.5;transition:transform .4s,opacity .4s;
+}
+.constellation :is(.service,.project-card)::after {
+  content:'';position:absolute;inset:6px;background:white;
+  clip-path:polygon(50% 0,55% 44%,100% 50%,55% 56%,50% 100%,45% 56%,0 50%,45% 44%);
+  animation:shine 3s ease-in-out infinite alternate;
+}
+@keyframes shine {to{transform:scale(.62);opacity:.78}}
+.constellation .services a:nth-child(2)::after {animation-delay:-1s;transform:rotate(45deg)}
+#openSsh::after {box-shadow:0 0 8px white;animation-delay:-2s}
+#openSsh .tool-copy::after {content:'';position:absolute;left:-48px;top:1px;width:6px;height:6px;background:#fff;border-radius:50%;box-shadow:0 0 9px 3px #9bceff}
+.constellation :is(.tool-copy,.project-copy) {
+  position:absolute;left:calc(100% + 29px);top:50%;transform:translateY(-50%);
+  white-space:nowrap;color:#eef1ff;text-shadow:0 1px 4px #000,0 0 9px #000;
+  background:radial-gradient(ellipse,#060714cf,transparent 78%);transition:color .25s;
+}
+.constellation h3 {margin:0;padding:12px 0;font:500 clamp(14px,1.2vw,19px)/1.25 'Segoe UI',sans-serif;letter-spacing:-.02em}
+.constellation :is(.tool-copy,.project-copy)::before {content:'';position:absolute;right:100%;top:50%;width:32px;height:38px;margin-top:-19px;background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat;opacity:.55}
+.constellation :is(.service,.project-card):is(:hover,:focus-visible)::before {transform:scale(1.24);opacity:1}
+.constellation :is(.service,.project-card):is(:hover,:focus-visible) :is(.tool-copy,.project-copy) {color:var(--star)}
+@media(max-width:760px){
+ .services a:first-child {--x:24%;--y:27%}
+ .services a:nth-child(2) {--x:79%;--y:40%}
+ #openSsh {--x:17%;--y:62%}
+ .buglab-card {--x:70%;--y:77%}
+ .constellation .services a:nth-child(2) .tool-copy,.constellation .project-copy {left:auto;right:calc(100% + 29px)}
+ .constellation .services a:nth-child(2) .tool-copy::before,.constellation .project-copy::before {right:auto;left:100%}
+}
+@media(max-height:440px){.services a:nth-child(2){--y:35%}}
+@media(prefers-reduced-motion:reduce){.constellation :is(.service,.project-card)::after {animation:none}}
 .stage .project-cover {position:absolute;top:36%;width:min(86%,480px);height:auto;padding:0;background:none;border:none;overflow:visible;opacity:0;transform:translateY(-40%) scale(.92);transition:opacity .35s,transform .45s}
 .stage .cover-glow {display:none}
 .stage .project-preview {border-radius:12px;border:1px solid #596376}
 .workspace-layout:has(.buglab-card:is(:hover,:focus-visible)) .project-cover {opacity:1;transform:translateY(-50%)}
 
-.stage .project-cover {top:50%;left:calc((100vw - 380px)/2 - 220px);width:440px}
+.stage .project-cover {top:48%;left:calc(50% - 210px);width:420px}
 @media(max-width:900px){.stage .project-cover {display:none}}
 @media(prefers-reduced-motion:reduce){.workspace-layout * {transition:none!important}}
