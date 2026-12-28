@@ -125,7 +125,7 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
 
 .header-actions{display:flex;align-items:center;gap:10px}.monitor-button{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--text)}.monitor-button:hover{background:var(--surface);border-color:var(--text)}.monitor-button:focus-visible{outline-offset:3px}@media(max-width:360px){.header-actions{gap:6px}}
 
-/* Projects share the service grid and typography, with small app previews. */
+/* Projects share the service grid and typography. */
 .projects-section{margin-top:48px}
 .projects-title{margin-bottom:16px}
 .project-card{--project-accent:#c7f36b;gap:16px;border-top-color:#61694e}
@@ -137,32 +137,9 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
 .buglab-symbol i{background:var(--project-accent);border-radius:2px}
 .buglab-symbol i:nth-child(2){opacity:.38}.buglab-symbol i:nth-child(3){opacity:.68}
 .project-status{color:var(--muted)}
-.project-preview{position:relative;isolation:isolate;overflow:hidden;border:1px solid #333a35;border-radius:6px;min-width:0;height:153px;display:grid;grid-template-columns:28% minmax(0,1fr);background:#101216;color:#e9edf4;font-family:system-ui,sans-serif;font-size:8px;line-height:1.35;transition:border-color .2s ease}
-.project-card:hover .project-preview,.project-card:focus-visible .project-preview{border-color:#64784b}
-.preview-sidebar{background:#15181d;border-right:1px solid #2b3039;padding:9px 5px;min-width:0}
-.preview-brand{font-size:12px;line-height:1;font-weight:750;letter-spacing:-.8px;white-space:nowrap}
-.preview-brand span{color:#c7f36b}
-.preview-workspace{margin-top:7px;color:#929aa8;font-size:6px;white-space:nowrap;overflow:hidden}
-.preview-workspace i{display:inline-block;width:3px;height:3px;border-radius:50%;background:#81d6a3;vertical-align:middle}
-.preview-nav-label{margin:14px 0 5px;font-size:6px;color:#929aa8;letter-spacing:.35px}
-.preview-nav{display:flex;align-items:center;gap:3px;padding:4px 2px;border-radius:3px;border:1px solid #333b43;background:#242a31;min-width:0;font-size:7px;overflow:hidden}
-.preview-nav b{display:grid;place-items:center;flex:none;width:14px;height:14px;color:#c7f36b;background:#343d34;border-radius:3px;font-size:6px}.preview-nav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.preview-main{min-width:0}
-.preview-topbar{height:20px;border-bottom:1px solid #2b3039;display:flex;align-items:center;padding:0 7px;color:#929aa8;font-size:7px;white-space:nowrap;overflow:hidden}
-.preview-content{padding:7px;display:grid;gap:5px;min-width:0}
-.preview-title{font-size:12px;font-weight:680;line-height:1.15;letter-spacing:-.25px}
-.preview-metrics{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.preview-metrics>div,.preview-analysis,.preview-ticket{background:#191c22;border:1px solid #2b3039;border-radius:4px;min-width:0}
-.preview-metrics>div{display:flex;flex-direction:column;padding:4px 5px;gap:1px}
-.preview-metrics span{font-size:7px;color:#929aa8}.preview-metrics b{font-size:13px;line-height:1.15;font-weight:700}
-.preview-analysis,.preview-ticket{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:4px 5px;font-size:7px;white-space:nowrap;overflow:hidden}
-.preview-analysis>span:first-child,.preview-ticket>span:first-child{overflow:hidden;text-overflow:ellipsis}
-.preview-good{color:#81d6a3}.preview-ticket-label{color:#c8cdd5;font-size:7px;font-weight:600}
-.preview-pill{border:1px solid #343b46;background:#232831;padding:1px 3px;border-radius:3px;color:#c4ccd9;font-size:6px;flex:none}
 .project-card.active .service-bottom{background:var(--project-accent);color:#172011}
 .service.project-card.active:hover .service-bottom,.service.project-card.active:focus-visible .service-bottom{background:#dcff98}
-@media(max-width:600px){.projects-section{margin-top:40px}.project-card{gap:14px}.project-preview{height:154px;max-width:100%}.preview-sidebar{padding-inline:9px}.preview-content{padding-inline:10px}.preview-brand{font-size:14px}.preview-workspace,.preview-nav-label{font-size:7px}}
-@media(prefers-reduced-motion:reduce){.project-preview{transition:none}}
+@media(max-width:600px){.projects-section{margin-top:40px}.project-card{gap:14px}}
 
 /* The line is independent of the card so the full click target stays put. */
 #dashboard .service:has(.draw-line){position:relative;border-top-color:transparent}
@@ -172,12 +149,11 @@ footer{margin-top:68px;display:flex;justify-content:space-between;flex-wrap:wrap
 .service.active:is(:hover,:focus-visible) .draw-line{background:currentColor}
 .project-card:is(:hover,:focus-visible) .draw-line{background:var(--project-accent)}
 @media(prefers-reduced-motion:no-preference){
-  .active :is(.symbol,.project-symbol,h3,.service-bottom,.service-bottom span,.project-preview){transition:transform .34s cubic-bezier(.2,.8,.2,1),background .25s}
+  .active :is(.symbol,.project-symbol,h3,.service-bottom,.service-bottom span){transition:transform .34s cubic-bezier(.2,.8,.2,1),background .25s}
   .active:is(:hover,:focus-visible) :is(.symbol,.project-symbol){transform:translateY(-3px) rotate(-7deg) scale(1.12)}
   .active:is(:hover,:focus-visible) h3{transform:translateX(4px)}
   .active:is(:hover,:focus-visible) .service-bottom{transform:translateY(-3px)}
   .active:is(:hover,:focus-visible) .service-bottom span{transform:translate(3px,-2px)}
-  .active:is(:hover,:focus-visible) .project-preview{transform:translateY(-4px)}
   .active:active .service-bottom{transform:scale(.98)}
 }
 
