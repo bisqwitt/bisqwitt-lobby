@@ -46,7 +46,7 @@ document.body.append(veil);
 function resize(){
  W=innerWidth;H=innerHeight;const ratio=Math.min(2,devicePixelRatio);
  canvas.width=W*ratio;canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
- S=Math.max(7,Math.min(13,W/140));D=S*.62;
+ S=Math.max(6,Math.min(10,W/185),Math.sqrt(W*H/44000));D=S*.61;
  ctx.font=S+'px Consolas,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
  last=0;paint(performance.now(),true)
 }
@@ -54,30 +54,72 @@ function grain(i,j){
  const a=Math.imul(i,374761393)+Math.imul(j,668265263);
  return (Math.imul(a^(a>>>13),1274126177)>>>0)/4294967296;
 }
+// Low-frequency motion in the sky, independent of the water simulation.
+function sky(sea){
+ ctx.save();
+ ctx.beginPath();ctx.rect(0,0,W,sea);ctx.clip();
+ for(let i=0;i<Math.min(420,W*.23);i++){
+   const seed=grain(i,8),phase=grain(i,17)*6.28;
+   const sx=(seed*(W+40)+T*(.8+phase*.24)+x*phase+20)%(W+40)-20;
+   const sy=grain(i,7)*sea*.64+2*sin(T*.23+phase);
+   ctx.globalAlpha=(.42+.32*sin(T*(.6+seed)+phase))*(1-sy/sea);
+   ctx.fillStyle=i%5?'#daeeff':'#ffe3ba';
+   ctx.fillText(i%19===0?'+':i%5===0?'*':'.',sx,sy);
+ }
+ ctx.restore();
+}
+function lightPass(cx,sea,half,high,pulse){
+ ctx.save();
+ ctx.globalCompositeOperation='screen';
+ function bloom(a,b,rx,ry,color,alpha){
+   ctx.save();ctx.translate(a,b);ctx.scale(rx,ry);
+   const glow=ctx.createRadialGradient(0,0,0,0,0,1);
+   glow.addColorStop(0,color);glow.addColorStop(1,'rgba(255,122,55,0)');
+   ctx.globalAlpha=Math.min(1,alpha*pulse);ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ bloom(cx,sea-high*.5,high*.96,high*1.19,'#ff8152',.42);
+ bloom(cx,sea-high*.46,half*1.9,high*.86,'#ffc381',.55);
+ bloom(cx,sea,high*1.6,high*.046,'#ffac64',.78);
+ bloom(cx,sea+high*.42,half*1.54,high*1.55,'#ff9750',.32);
+ ctx.strokeStyle='#ffe3b1';ctx.lineWidth=1.4;ctx.shadowColor='#ffae68';
+ ctx.shadowBlur=14*pulse;ctx.globalAlpha=.88;
+ ctx.strokeRect(cx-half,sea-high,2*half,high);
+ ctx.shadowBlur=0;
+ for(let i=0;i<64;i++){
+   const v=(grain(i,41)+T*(.026+.028*grain(i,40)))%1;
+   const u=(grain(i,42)-.5)*1.45;
+   ctx.globalAlpha=Math.min(1,sin(v*Math.PI)*(.45+.31*sin(T*1.6+i))*pulse);
+   ctx.fillStyle='#ffcf83';
+   ctx.fillText(i%8?'.':'+',cx+high*(u+.04*sin(6*v+i+T*.45)),sea-high*v*1.4);
+ }
+ ctx.restore();
+}
 function paint(now,force=false){
  cancelAnimationFrame(frame);
  const still=reduce.matches;
  if(!still)frame=requestAnimationFrame(paint);
- if(force!==true&&now-last<38)return;
- const dt=Math.min(.06,(now-last)/1000);last=now;
+ if(force!==true&&now-last<31)return;
+ const dt=Math.min(.06,Math.max(0,(now-last)/1000));last=now;
  if(!still)T+=dt;
- const ease=still?1:1-exp(-dt*6);
+ const ease=journey?0:still?1:1-exp(-dt*6);
  x+=((still?.5:px)-x)*ease;y+=((still?.5:py)-y)*ease;
  lights+=((hover<0?0:1)-lights)*ease;
- charge=still?0:Math.min(1,Math.max(0,charge+dt*(press?.8:-.6)));
+ if(!journey)charge=still?0:Math.min(1,Math.max(0,charge+dt*(press?.8:-.6)));
  const small=W<720,sea=Math.round(H*(small?.51:.566)/S)*S;
+ const pulse=1+.13*sin(T*1.44)+.055*sin(T*2.63)+.35*lights+.52*charge;
  const high=Math.min(H*.21,W*.265)*(1+lights*.075+charge*.3);
  const cx=W*(.5+(x-.5)*.035),half=high*(.27+charge*.12);
  portal={cx,sea,half,high};
  const bg=ctx.createLinearGradient(0,0,0,H);
- for(const [at,col] of [[0,'#07152c'],[.32,'#203a58'],[.51,'#53637a'],[sea/H+.002,'#142d48'],[.83,'#07192d'],[1,'#030c18']])bg.addColorStop(at,col);
+ for(const [at,col] of [[0,'#07152c'],[.32,'#203a58'],[sea/H-.025,'#63718b'],[sea/H+.002,'#142d48'],[.83,'#07192d'],[1,'#030c18']])bg.addColorStop(at,col);
  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
- const halo=ctx.createRadialGradient(cx,sea-high*.38,0,cx,sea-high*.38,high*1.42);
+ sky(sea);
+ const halo=ctx.createRadialGradient(cx,sea-high*.38,0,cx,sea-high*.38,high*(1.1+.5*pulse));
  halo.addColorStop(0,'#ffae7899');halo.addColorStop(.45,'#ff968133');halo.addColorStop(1,'#ff948000');
  ctx.fillStyle=halo;ctx.fillRect(0,0,W,H);
  while(waves.length&&T-waves[0].t>2.5)waves.shift();
  const fire=ctx.createLinearGradient(0,sea-high,0,sea);
- fire.addColorStop(0,'#ffae7870');fire.addColorStop(1,'#ff995499');
+ fire.addColorStop(0,'#ffbc789e');fire.addColorStop(.72,'#ff9c61cb');fire.addColorStop(1,'#ffe2a9');
  ctx.fillStyle=fire;ctx.fillRect(cx-half,sea-high,half*2,high);
  const colors=['#355475','#224466','#102e4d','#081f38','#05162d'];
  for(let i=0;i*D<W;i++){
@@ -88,22 +130,29 @@ function paint(now,force=false){
      const rough=.052*sin(9*a)+.023*cos(24*a)+.009*sin(54*a)+.003*cos(124*a)+.005*grain(i,k);
      ridges.push(sea-H*(.19-k*.049+.13*valley+rough+(y-.5)*k*.009));
    }
+   const drift=u-T*.009;
+   const mist=.235+.043*sin(5*drift)+.014*sin(17*drift)+.006*sin(32*drift);
+   const veilY=.31+.038*cos(7*u+T*.074)+.011*sin(26*u+T*.18);
    for(let j=0;j*S<H;j++){
      const Y=(j+.5)*S,v=Y/H,g=grain(i,j);
      let glyph='',color='',alpha=1;
      if(Y<sea){
-       if(g>.987){glyph=g>.998?'+':'.';color='#ffedd7';alpha=.43+.24*sin(T+i)}
-       else if(g>.68){glyph='.';color='#8da6ca';alpha=.22}
+       const haze=Math.max(0,1-abs(v-mist)/.051,1-abs(v-veilY)/.023);
+       if(haze>.03){
+         glyph=g>.77?'~':g>.37?'-':'.';
+         color='#ffc0a1';alpha=haze*haze*(.055+.21*g)*(.64+.34*sin(11*drift));
+       }else if(g>.76){glyph='.';color='#8da6ca';alpha=.18}
        for(let k=4;k>=0;k--){
          if(Y<ridges[k])continue;
          const fog=exp(-(sea-Y)/(H*.053));
          color=colors[k];alpha=(.92-.46*fog);
-         glyph=':+=x%#@@'[Math.floor(3+g*4.99-3*fog)];
+         const slope=sin(i*.21+j*.41+k)+.45*cos(i*.69-j*.25);
+         glyph='.:+=x%#@@'[Math.max(0,Math.min(8,Math.floor(4+g*3.7+slope-3*fog)))];
          break;
        }
        const edge=Math.max(dx-half,sea-high-Y);
        if(edge<0){
-         alpha=1;
+         alpha=.78+.18*sin(T*1.9+Y*.041+g);
          glyph=edge>-S?'#':'@8%#'[Math.floor(g*4)];
          color=edge>-S?'#fffbe3':g>.48?'#ffe0b0':'#ffb587';
        }else if(edge<high*.38&&g<exp(-edge/(high*.13))){
@@ -131,7 +180,7 @@ function paint(now,force=false){
        const offset=wave*high*(.026+depth*.22)+chop*depth*11;
        const beam=exp(-(((X-cx+offset)/width)**2));
        const glint=.62+.31*wave+.19*chop+.17*g;
-       const shine=beam*Math.max(.09,glint)*exp(-depth*2.1)+.33*exp(-depth*58);
+       const shine=pulse*beam*Math.max(.09,glint)*exp(-depth*2.1)+.33*exp(-depth*58);
        if(shine>.105){
          color=shine>.57?'#fff2ce':shine>.29?'#ffbd8e':'#ff9469';
          alpha=Math.min(1,shine*1.7);
@@ -151,6 +200,7 @@ function paint(now,force=false){
    }
  }
  ctx.globalAlpha=1;
+ lightPass(cx,sea,half,high,pulse);
 }
 function ripple(a,b,strength=1.5){
  if(reduce.matches||journey)return;
@@ -189,14 +239,14 @@ async function enter(link){
    const dx=W/2-cx,dy=H/2-(sea-high*.5);
    const end=Math.max(W/(2*half),H/high)*1.16;
    canvas.style.transformOrigin=cx+'px '+(sea-high*.5)+'px';
-   const frames=[0,.18,.38,.57,.72,.84,.93,1].map(p=>({
-     offset:p,transform:'translate('+dx*p+'px,'+dy*p+'px) scale('+(1/(1-(1-1/end)*p**1.6))+')'
+   const frames=Array.from({length:61},(_,i)=>i/60).map(p=>({
+     offset:p,transform:'translate('+dx*p+'px,'+dy*p+'px) scale('+(1/(1-(1-1/end)*p**1.32))+')'
    }));
-   const options={duration:1220,fill:'forwards'};
+   const options={duration:1430,fill:'forwards'};
    journey=[
      canvas.animate(frames,options),
      ...[...document.querySelectorAll('header,nav,output')].map(el=>el.animate([{opacity:1},{opacity:0}],{duration:290,fill:'forwards'})),
-     veil.animate([{opacity:0},{offset:.62,opacity:.04},{offset:.9,opacity:.46},{opacity:1}],options)
+     veil.animate([{opacity:0},{offset:.72,opacity:.03},{offset:.94,opacity:.39},{opacity:1}],options)
    ];
    try{await journey[0].finished}catch{return}
  }
