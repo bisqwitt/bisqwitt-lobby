@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tide / bisqwitt.dev</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071526;color:#fff2dd;font:18px Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header,nav{position:fixed;display:flex;align-items:center;justify-content:space-between;left:4%;right:4%;pointer-events:none}
+header{top:4%;gap:16px}header div{display:flex;gap:2.4vw}
+button,a{pointer-events:auto;color:inherit;background:none;border:0;text-decoration:none;padding:0;font:inherit;cursor:pointer;text-shadow:0 2px 9px #06182e}
+button:hover,a:hover,button:focus-visible,a:focus-visible{color:var(--accent,#ffbd8e)}
+#home{font-size:clamp(21px,2.3vw,40px);letter-spacing:-.05em}
+
+body{--gold:#ffca91}
+nav{top:50%;transform:translateY(-50%);max-height:74dvh;overflow:auto;scrollbar-width:none}
+h2{color:var(--gold);font:500 11px/1.5 system-ui;letter-spacing:.22em;text-transform:uppercase;margin:0 0 12px}
+small{font:11px system-ui;letter-spacing:0;color:#bac6cd}
+nav :is(a,button){display:flex;align-items:center;gap:14px;min-height:44px;letter-spacing:-.04em;transition:color .25s,transform .35s}
+nav button:disabled{color:#a9b6c1;cursor:default}
+nav :is(a,button:enabled)::after{content:'\2197';color:var(--gold);font:.62em system-ui}
+nav :is(a,button:enabled):is(:focus-visible,:hover){transform:translateX(6px)}
+aside{position:fixed;bottom:3%;left:50%;transform:translateX(-50%);display:flex;padding:4px;background:#04101eaa;border:1px solid #ffffff29;border-radius:40px}
+aside button{font:13px system-ui;color:#c7d3dd;padding:10px 18px;border-radius:30px;white-space:nowrap}
+aside button[aria-pressed=true]{background:#ffdfb8;color:#132034;text-shadow:none}
+output{position:fixed;bottom:12%;width:100%;text-align:center;font:13px system-ui;pointer-events:none}
+.tabs{display:none}
+[data-mode="1"] nav{display:block;right:auto;left:9%;font-size:clamp(24px,3.1vw,50px)}
+[data-mode="1"] nav :is(a,button){padding:3px 0}
+[data-mode="1"] #projects{margin-top:4vh}
+[data-mode="1"] nav :is(a,button)::after{opacity:0;transition:opacity .3s}
+[data-mode="1"] nav :is(a,button):is(:hover,:focus-visible)::after{opacity:1}
+[data-mode="2"] nav{display:block;top:auto;bottom:17%;transform:none;text-align:center}
+[data-mode="2"] h2{display:none}
+[data-mode="2"] .tabs{display:flex;justify-content:center;gap:28px;margin-bottom:18px}
+.tabs button{font:16px system-ui;letter-spacing:0;color:#9fadb9;border-bottom:1px solid transparent}
+.tabs button[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+nav .tabs button:after{display:none}
+[data-mode="2"] .destinations,[data-mode="2"] #projects{display:flex;justify-content:center;gap:4vw;flex-wrap:wrap;font-size:clamp(19px,2.25vw,42px)}
+[data-mode="2"] [hidden]{display:none!important}
+[data-mode="2"] nav small{font-size:10px}
+[data-mode="3"] nav{align-items:start;left:8%;right:8%}
+[data-mode="3"] nav section{width:max(285px,32%)}
+[data-mode="3"] nav :is(a,button){font-size:clamp(20px,2vw,34px);padding:10px 0}
+[data-mode="3"] nav :is(a,button)::before{content:'';width:9px;height:9px;border-radius:50%;background:#ffdeb4;box-shadow:0 0 9px 2px #ffb462,0 0 0 6px #ffdeb435,0 0 0 13px #ffdeb41c;margin:0 15px;transition:box-shadow .45s}
+[data-mode="3"] nav button:disabled::before{background:#829aaa;box-shadow:0 0 0 6px #829aaa25}
+[data-mode="3"] nav :is(a,button):hover::before{box-shadow:0 0 20px 6px #ffb462,0 0 0 14px #ffdeb435,0 0 0 26px #ffdeb415}
+[data-mode="3"] .destinations>*:nth-child(even){margin-left:12%}
+[data-mode="3"] #projects{align-self:center;width:22%}
+[data-mode="3"] h2{margin-left:15px}
+[data-mode="3"] nav :is(a,button)::after{display:none}
+[data-mode="4"] nav{display:block;left:auto;right:6%;width:clamp(315px,31vw,500px);background:#071625b8;border:1px solid #fff1d933;padding:clamp(20px,3vw,42px);border-radius:22px;backdrop-filter:blur(20px);pointer-events:auto}
+[data-mode="4"] nav :is(a,button){font:16px system-ui;width:100%;letter-spacing:-.02em;justify-content:space-between;border-top:1px solid #fff2dd25;min-height:49px}
+[data-mode="4"] #projects{margin-top:24px}
+@media(max-width:720px){
+ header{font-size:13px;flex-wrap:wrap;top:22px}header div{gap:13px}
+ aside button{padding:9px 10px;font-size:12px}
+ [data-mode="3"] nav{display:block;left:7%;right:2%}
+ [data-mode="3"] nav section,[data-mode="3"] #projects{width:100%}
+ [data-mode="3"] #projects{margin-top:22px;margin-left:32%;width:65%}
+ [data-mode="2"] .destinations{display:grid;grid-template-columns:auto;gap:3px}
+ [data-mode="4"] nav{width:90%;right:5%}
+}
+@media(max-height:570px){nav{max-height:68dvh;pointer-events:auto}header{top:2%}aside{bottom:1%} [data-mode="4"] nav{padding:16px} [data-mode="4"] nav :is(a,button){min-height:42px}}
+@media(prefers-reduced-motion:reduce){nav *{transition:none!important}}
+</style>
+<canvas aria-hidden="true"></canvas>
+<header><button id="home">bisqwitt.dev</button><div>
+<a href="https://monitoring.bisqwitt.dev/">Monitoring</a>
+<a href="https://bisqwitt.dev/analytics">Analytics</a>
+<button id="logout">Abmelden</button></div></header>
+<nav aria-label="Workspace">
+<div class="tabs"><button aria-pressed="true">Dienste</button><button aria-pressed="false">Projekte</button></div>
+<section aria-labelledby="services">
+<h2 id="services">Dienste</h2>
+<div class="destinations">
+<button disabled>Zugang zum PC <small>Geplant</small></button>
+<a href="https://codex-hub.bisqwitt.dev/">CodexHub</a>
+<a href="https://storage.bisqwitt.dev/">CloudSpeicher</a>
+<button id="ssh">SSH Terminal</button>
+</div>
+</section>
+<section id="projects" aria-labelledby="projects-title">
+<h2 id="projects-title">Projekte</h2>
+<a href="https://buglab.bisqwitt.dev/">BugLab</a>
+</section>
+</nav>
+<aside aria-label="Layout">
+<button>1 Index</button><button>2 Tabs</button><button>3 Lichter</button><button>4 Glas</button>
+</aside>
+<output></output>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const {sin,cos,exp,abs,hypot}=Math;
+let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5;
+// Damped height field. A cell covers half as much screen height as width
+// to account for the viewing angle over the lake.
+let water;
+function lake(width,height){
+ const cell=Math.max(4,width/300,height/180);
+ const cols=Math.ceil(width/cell)+4,rows=Math.ceil(height*2/cell)+4;
+ const field=new Float32Array(cols*rows),velocity=field.slice(),drag=field.slice();
+ let elapsed=0;
+ for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
+   const edge=Math.min(i,j,cols-1-i,rows-1-j);
+   drag[j*cols+i]=.987-.23*Math.max(0,1-edge/13)**2;
+ }
+ function advance(dt){
+   elapsed+=Math.min(.1,dt);
+   while(elapsed>=1/90){
+     elapsed-=1/90;
+     for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
+       const k=j*cols+i;
+       const lap=field[k-1]+field[k+1]+field[k-cols]+field[k+cols]-4*field[k];
+       velocity[k]=(velocity[k]+.245*lap)*drag[k];
+     }
+     for(let k=0;k<field.length;k++)field[k]+=velocity[k];
+   }
+ }
+ // Push a bow wave ahead of the moving pointer and leave a trough behind.
+ // Integrate along the entire stroke, including gaps between pointer events.
+ function stroke(x0,y0,x1,y1,ms){
+   const dx=(x1-x0)/cell,dy=(y1-y0)*2/cell;
+   const distance=Math.hypot(dx,dy);
+   if(distance<.001)return;
+   const steps=Math.ceil(distance);
+   const speed=Math.min(1,distance*cell/Math.max(ms,1)/1.5);
+   const strength=(.11+.34*speed)*distance/steps;
+   for(let n=0;n<steps;n++){
+     const q=(n+.5)/steps;
+     const x=2+x0/cell+dx*q,y=2+y0*2/cell+dy*q;
+     for(let j=Math.max(1,Math.ceil(y-8));j<=Math.min(rows-2,y+8);j++){
+       for(let i=Math.max(1,Math.ceil(x-8));i<=Math.min(cols-2,x+8);i++){
+         const a=i-x,b=j-y,r=(a*a+b*b)/14;
+         if(r>4.5)continue;
+         const forward=(a*dx+b*dy)/distance;
+         const k=j*cols+i;
+         const force=strength*Math.exp(-r)*(.23*forward+.58*(r-1));
+         velocity[k]=Math.max(-1.35,Math.min(1.35,velocity[k]+force));
+       }
+     }
+   }
+ }
+ return {field,cols,cell,advance,stroke};
+}
+const colors='091828 12344b 071d32 030b19 5690b1 80cee3 bbf7ff ed936e ffbe80 fff4ce'.split(' ').map(c=>'#'+c);
+let trail=null,background,ratio,unit,budget=17500,slow=0;
+let buffer,pixels,base,tiles;
+// Rasterise the six symbols once and retain only the inked pixels.
+function prepare(){
+ background=ctx.createLinearGradient(0,0,0,H);
+ [0,.35,.7,1].forEach((at,i)=>background.addColorStop(at,colors[i]));
+ ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
+ buffer=ctx.getImageData(0,0,canvas.width,canvas.height);
+ pixels=new Uint32Array(buffer.data.buffer);base=pixels.slice();
+ S=Math.max(7,Math.sqrt(W*H/budget));D=S*.64;
+ unit=Math.ceil(S*ratio*1.5);
+ const atlas=document.createElement('canvas');
+ atlas.width=unit;atlas.height=unit;
+ const ink=atlas.getContext('2d',{willReadFrequently:true});
+ ink.textAlign='center';ink.textBaseline='middle';ink.font=S*ratio+'px Consolas,monospace';
+ tiles=Array.from('.-~=+#',glyph=>{
+   ink.clearRect(0,0,unit,unit);ink.fillText(glyph,unit/2,unit/2);
+   const data=ink.getImageData(0,0,unit,unit).data;
+   const offsets=[],weights=[];
+   for(let i=0;i<unit*unit;i++){
+     if(data[4*i+3]<6)continue;
+     offsets.push(Math.floor(i/unit)*canvas.width+i%unit);
+     weights.push(data[4*i+3]);
+   }
+   return {offsets:Int32Array.from(offsets),weights:Uint8Array.from(weights)};
+ });
+ for(const tile of tiles)tile.colors=colors.slice(4).map(hex=>{
+   const n=parseInt(hex.slice(1),16);
+   return (n>>16)| (n&65280) | ((n&255)<<16);
+ });
+}
+function resize(){
+ W=innerWidth;H=innerHeight;
+ ratio=Math.max(1,Math.min(1.6,devicePixelRatio,Math.sqrt(3600000/(W*H))));
+ canvas.width=W*ratio;canvas.height=H*ratio;
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ water=lake(W,H);trail=null;prepare();
+ paint(performance.now(),true);
+}
+function paint(now,force=false){
+ cancelAnimationFrame(frame);
+ const still=reduce.matches;
+ if(!still)frame=requestAnimationFrame(paint);
+ if(!force&&now-last<15)return;
+ const began=performance.now();
+ const dt=Math.min(.065,(now-last)/1000);last=now;
+ if(!still){T+=dt;water.advance(dt)}
+ const ease=1-exp(-dt*3);
+ x+=(px-x)*ease;y+=(py-y)*ease;
+ const {field,cols,cell}=water;
+ pixels.set(base);
+ const scatter=still?0:Math.max(0,1-T/1.45)**3;
+ const stride=canvas.width;
+ const center=W*(.53+.06*(x-.5));
+ for(let j=0;j*S<H;j++){
+   const Y=(j+.5)*S,v=Y/H;
+   const z=Math.log(1+v*3.5);
+   const row=(2+Math.round(Y*2/cell))*cols;
+   const width=W*(.065+.12*v);
+   const drift=sin(z*23-T*.7)+.5*cos(z*47+T*1.1);
+   const attenuation=exp(-v*1.9),fade=.35+.65*sin(v*Math.PI);
+   for(let i=0;i*D<W;i++){
+     const X=(i+.5)*D,u=X/W,k=row+2+Math.round(X/cell);
+     const sx=Math.tanh((field[k+1]-field[k-1])*.72);
+     const sy=Math.tanh((field[k+cols]-field[k-cols])*.72);
+     const height=Math.tanh(field[k]*.47);
+     const crest=Math.min(1,abs(sx)+abs(sy));
+     const a=sin(z*39+u*7-T*1.44+1.7*sin(11*u+z*6+T*.51+(y-.5)*.4));
+     const b=cos(z*82-T*2.21+u*29+2.5*cos(u*15+T*.6));
+     const c=sin(z*131+u*65+T*1.41+a*2+b);
+     const slope=.49*a+.29*b+.22*c+sy*.95;
+     const r=(X-center)/width+.33*drift+.7*b+.35*c+sx*1.8;
+     const reflection=exp(-r*r)*attenuation;
+     const glow=reflection*Math.max(0,.53+slope*1.21+c*.22);
+     const white=Math.max(0,slope*.46+.12+crest*.32);
+     const light=glow+white;
+     const ink=glow>.62?5:glow>.25?4:glow>.095?3:crest>.28?2:white>.37?1:0;
+     const alpha=Math.min(1,(.11+light*.82+crest*.3)*fade);
+     const glyph=light>1.2?5:light>.89?4:light>.68?3:light>.43?2:light>.23?1:0;
+     const dx=scatter?scatter*W*.18*sin(i*5+j):0;
+     const dy=scatter?scatter*H*.24*cos(j*8+i):0;
+     const left=Math.round((X+dx)*ratio-unit/2);
+     const top=Math.round((Y+S*(.32*slope+.6*height)+dy)*ratio-unit/2);
+     if(left<0||left+unit>stride||top<0||top+unit>canvas.height)continue;
+     const tile=tiles[glyph],fg=tile.colors[ink],start=top*stride+left;
+     const rb=fg&0xff00ff,green=fg&0xff00;
+     for(let m=0;m<tile.offsets.length;m++){
+       const pos=start+tile.offsets[m],bg=pixels[pos],a=(tile.weights[m]*alpha)|0;
+       const mixRB=(rb*a+(bg&0xff00ff)*(256-a))>>>8;
+       const mixG=(green*a+(bg&0xff00)*(256-a))>>>8;
+       pixels[pos]=0xff000000|(mixRB&0xff00ff)|(mixG&0xff00);
+     }
+   }
+ }
+ ctx.putImageData(buffer,0,0);
+ if(!still&&T>1.6&&budget>8500){
+   slow=Math.max(0,slow+(performance.now()-began>19?1:-1));
+   if(slow>=15){budget=Math.max(8500,Math.round(budget*.78));slow=0;prepare()}
+ }
+}
+window.onpointermove=e=>{
+ if(reduce.matches)return;
+ px=e.clientX/W;py=e.clientY/H;
+ if(e.target.closest('button,a')){trail=null;return}
+ const points=e.getCoalescedEvents?.()||[];
+ for(const point of points.length?points:[e]){
+   const X=point.clientX,Y=point.clientY;
+   if(Y<0){trail=null;continue}
+   if(trail&&point.timeStamp-trail.time<200){
+     water.stroke(trail.X,trail.Y,X,Y,point.timeStamp-trail.time);
+   }
+   trail={X,Y,time:point.timeStamp};
+ }
+};
+function endStroke(){trail=null}
+document.addEventListener('pointerleave',endStroke);
+window.addEventListener('blur',endStroke);
+window.addEventListener('pointercancel',endStroke);
+window.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')endStroke()});
+let timer;
+function note(text){clearTimeout(timer);document.querySelector('output').textContent=text;timer=setTimeout(()=>document.querySelector('output').textContent='',3500)}
+document.querySelector('#ssh').onclick=()=>note('Vorschau · SSH ist nur im angemeldeten Hub verfügbar.');
+document.querySelector('#logout').onclick=()=>note('Vorschau · Deine Anmeldung bleibt unverändert.');
+document.querySelector('#home').onclick=()=>{px=py=.5};
+const options=[...document.querySelectorAll('aside button')];
+const tabs=[...document.querySelectorAll('.tabs button')];
+const sections=[...document.querySelectorAll('nav section')];
+function select(mode,tab=0){
+ document.body.dataset.mode=mode;
+ options.forEach((button,i)=>button.setAttribute('aria-pressed',i+1===mode));
+ tabs.forEach((button,i)=>{
+   button.setAttribute('aria-pressed',i===tab);
+   sections[i].hidden=mode===2&&i!==tab;
+ });
+}
+options.forEach((button,i)=>button.onclick=()=>select(i+1));
+tabs.forEach((button,i)=>button.onclick=()=>select(2,i));
+window.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&/^[1-4]$/.test(e.key))select(Number(e.key))});
+select(1);
+window.onresize=resize;reduce.onchange=resize;resize();
+</script>
+</html>
