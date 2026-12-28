@@ -145,6 +145,8 @@ function mountValley(canvas){
   }));
   const ramp=' .:;!+*oO8#@';
   let w,h,frame,last=0,t=0,x=.5,y=.4,mx=.5,my=.4,focus=.5,step,row;
+  let vx=0,vy=0,inside=false,lastMove=-Infinity,pull=0;
+  const waves=[];
   function schedule(){
     if(!frame&&w&&h&&!document.hidden)frame=requestAnimationFrame(draw);
   }
@@ -152,18 +154,30 @@ function mountValley(canvas){
     frame=0;
     if(!w||!h||document.hidden)return;
     const still=reduced.matches;
-    if(!still&&now-last<60){schedule();return}
+    if(!still&&now-last<(now-lastMove<900||waves.length?16:60)){schedule();return}
     const dt=Math.min(90,now-last);last=now;
     const ease=still?1:1-Math.exp(-dt/320);
     if(!still)t+=dt*.001;
-    x+=((still?.5:mx)-x)*ease;y+=((still?.4:my)-y)*ease;
+    // Spring in small time steps to stay stable after a slow frame.
+    if(still){
+      x=.5;y=.4;vx=vy=pull=0;waves.length=0;
+    }else{
+      for(let remaining=dt;remaining>0;remaining-=8){
+        const delta=Math.min(8,remaining)/1000;
+        vx+=((mx-x)*190-vx*21)*delta;
+        vy+=((my-y)*190-vy*21)*delta;
+        x+=vx*delta;y+=vy*delta;
+      }
+      pull+=((inside?1:0)-pull)*(1-exp(-dt/110));
+      while(waves.length&&t-waves[0].start>1.15)waves.shift();
+    }
     const active=links.findIndex(link=>link.matches(':hover,:focus-visible'));
     focus+=((active<0?.5:(active+.5)/links.length)-focus)*ease;
     const mobile=w<=760;
     const horizon=h*(mobile?.398:.562);
     const radius=Math.min(w*.145,h*(mobile?.092:.13));
-    const moonX=w*(.5+(x-.5)*.1+(focus-.5)*.39);
-    const moonY=h*(mobile?.272:.366)+(y-.4)*radius*.23;
+    const moonX=w*(.5+(x-.5)*.31+(focus-.5)*.39);
+    const moonY=h*(mobile?.272:.366)+(y-.4)*radius*.72;
     ctx.fillStyle='#06080e';ctx.fillRect(0,0,w,h);
     const density=Math.min(stars.length,Math.ceil(w*horizon/1900));
     const skyline=new Float32Array(Math.ceil(w/step));
@@ -171,9 +185,9 @@ function mountValley(canvas){
       const px=(i+.5)*step,u=px/w,dx=(px-moonX)/radius;
       const ridges=[];
       for(let k=0;k<3;k++){
-        const a=u+(x-.5)*.025*(k+1)+k*1.8+.005*sin(t*.28+k);
+        const a=u+(x-.5)*.064*(k+1)+k*1.8+.005*sin(t*.28+k);
         const noise=.039*sin(14*a)+.021*cos(31*a)+.009*sin(81*a)+.004*cos(181*a);
-        ridges.push(horizon-h*(mobile?.6:1)*(.035+.32*abs(u-.5)+noise-.046*k));
+        ridges.push(horizon-(y-.4)*radius*.12*(k+1)-h*(mobile?.6:1)*(.035+.32*abs(u-.5)+noise-.046*k));
       }
       skyline[i]=Math.min(...ridges);
       for(let j=0;j*row<horizon+h*.21;j++){
@@ -199,7 +213,16 @@ function mountValley(canvas){
           }
         }else{
           const depth=(py-horizon)/h;
-          const ripple=sin(i*.46+j*7+t*1.5)+.55*cos(i*.21-j*4+t);
+          let wake=0;
+          for(const wave of waves){
+            const age=t-wave.start;
+            const offset=px-wave.u*w;
+            if(abs(offset)>age*200+46)continue;
+            const dy=(py-wave.v*h)*2.5;
+            const ring=Math.sqrt(offset*offset+dy*dy)-age*200;
+            if(abs(ring)<46)wake+=cos(ring*.14)*exp(-ring*ring/760)*(1-age/1.15);
+          }
+          const ripple=wake*2.1+sin(i*.46+j*7+t*1.5)+.55*cos(i*.21-j*4+t);
           const shine=exp(-abs(dx+ripple*.24)*(2.1+depth*6));
           intensity=(.16+.12*ripple+.78*shine+.15*grain)*Math.max(0,1-depth/(mobile?.125:.207));
           color=shine>.35?'#ffe6c2':'#94b9e9';
@@ -217,8 +240,12 @@ function mountValley(canvas){
       ctx.font=(row+layer)+'px Consolas, monospace';
       for(let i=layer;i<density;i+=3){
         const {u,v,phase,glyph}=stars[i];
-        const sx=(u*w+t*speed+(x-.5)*speed*3+w) % w;
-        const sy=v*horizon+sin(t*.36+phase)*speed+(y-.4)*speed*2;
+        let sx=(u*w+t*speed+(x-.5)*speed*8+w) % w;
+        let sy=v*horizon+sin(t*.36+phase)*speed+(y-.4)*speed*5;
+        const dx=sx-x*w,dy=sy-y*h;
+        const push=pull*(.8+layer*.4)*exp(-(dx*dx+dy*dy)/9400);
+        sx+=dx*push;sy+=dy*push;
+        if(sx<0||sx>=w)continue;
         const edge=skyline[Math.floor(sx/step)]-sy;
         const distance=Math.hypot(sx-moonX,sy-moonY)-radius;
         const fade=Math.min(1,edge/24,distance/30,(sy-48)/48);
@@ -247,9 +274,16 @@ function mountValley(canvas){
   }
   window.addEventListener('pointermove',e=>{
     if(reduced.matches||!w||!h)return;
-    mx=e.clientX/w;my=e.clientY/h;
+    mx=e.clientX/w;my=e.clientY/h;inside=true;lastMove=performance.now();
+    const water=w<=760?.398:.562;
+    if(my>=water&&my<water+(w<=760?.125:.207)&&t-(waves.at(-1)?.start??-1)>.12){
+      waves.push({u:mx,v:my,start:t});
+    }
   });
-  document.addEventListener('pointerleave',()=>{mx=.5;my=.4});
+  function resetPointer(){inside=false;mx=.5;my=.4}
+  document.addEventListener('pointerleave',resetPointer);
+  window.addEventListener('blur',resetPointer);
+  window.addEventListener('pointerup',e=>{if(e.pointerType==='touch')resetPointer()});
   reduced.addEventListener('change',schedule);
   document.addEventListener('visibilitychange',schedule);
 }
