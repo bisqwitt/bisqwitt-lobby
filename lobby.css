@@ -183,49 +183,29 @@ body:has(#dashboard:not([hidden])) {--bg:#07090e;--text:#f4f6fa;--accent:#a6dfff
 .stage {position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
 #sculpture {position:absolute;width:100%;height:100%}
 
-.constellation .section-title,.constellation .tool-arrow {display:none}
-.constellation :is(.service,.project-card) {
-  position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);
-  width:54px;height:54px;border:0;border-radius:50%;padding:0;
-  background:transparent;color:var(--petal);box-shadow:0 5px 18px #0005;
+
+.pond-nav {
+  position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;padding:6px;border-radius:32px;background:#061314cf;
+  border:1px solid #d7fff02b;backdrop-filter:blur(18px);box-shadow:0 8px 30px #01081059;
 }
-.services a:first-child {--x:22%;--y:25%;--petal:#ffc1bb}
-.services a:nth-child(2) {--x:71%;--y:23%;--petal:#fff7df}
-#openSsh {--x:18%;--y:75%;--petal:#ffe3a0}
-.buglab-card {--x:74%;--y:73%;--petal:#ff9f96}
-.constellation :is(.service,.project-card)::before {
-  content:'';position:absolute;inset:-3px;border-radius:54% 46% 50% 47%;
-  background:repeating-conic-gradient(#99cb8a33 0 1deg,transparent 1deg 22deg),radial-gradient(#123e32,#35664a 78%);
-  clip-path:polygon(0 0,100% 0,100% 45%,52% 51%,100% 75%,100% 100%,0 100%);
-  border:1px solid #93be7d66;transition:transform .4s;
+.pond-nav .services,.pond-nav .project-info {display:flex;align-items:center}
+.pond-nav .section-title,.pond-nav .tool-arrow {display:none}
+.pond-nav :is(.service,.project-card) {
+  display:flex;align-items:center;justify-content:center;border:none;background:transparent;
+  color:#eef5eb;white-space:nowrap;border-radius:26px;min-height:44px;padding:0 19px;
+  transition:background .2s,color .2s;
 }
-.constellation :is(.service,.project-card)::after {
-  content:'✿';position:absolute;inset:0;display:grid;place-items:center;
-  font:38px/1 'Segoe UI Symbol',serif;color:var(--petal);text-shadow:0 3px 7px #081c19;
-  animation:float 5s ease-in-out infinite alternate;
+.pond-nav h3 {margin:0;font:500 14px/1.2 'Segoe UI',sans-serif;letter-spacing:-.02em}
+.pond-nav .projects-section {border-left:1px solid #d7fff030;padding-left:4px;margin-left:4px}
+.pond-nav .project-card {color:#ffb18b}
+.pond-nav :is(.service,.project-card):is(:hover,:focus-visible) {color:#fff;background:#ffffff18}
+@media(max-width:580px){
+ .pond-nav {max-width:calc(100% - 14px);padding:3px;bottom:max(14px,env(safe-area-inset-bottom))}
+ .pond-nav :is(.service,.project-card) {padding:0 1.65vw}
+ .pond-nav h3 {font-size:clamp(11px,3.1vw,14px)}
+ .pond-nav .projects-section {padding-left:1px;margin-left:1px}
 }
-@keyframes float {from{transform:translate(-3px,-3px) rotate(-12deg)}to{transform:translate(-1px,1px) rotate(12deg)}}
-.constellation .services a:nth-child(2)::after {animation-delay:-3s}
-#openSsh::after {animation-delay:-1s}
-.constellation :is(.tool-copy,.project-copy) {
-  position:absolute;left:calc(100% + 29px);top:50%;transform:translateY(-50%);
-  white-space:nowrap;color:#eef1ff;text-shadow:0 1px 4px #000,0 0 9px #000;
-  background:radial-gradient(ellipse,#041314f0,transparent 78%);transition:color .25s;
-}
-.constellation h3 {margin:0;padding:12px 0;font:500 clamp(14px,1.2vw,19px)/1.25 'Segoe UI',sans-serif;letter-spacing:-.02em}
-.constellation :is(.tool-copy,.project-copy)::before {content:'';position:absolute;right:100%;top:50%;width:32px;height:38px;margin-top:-19px;background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat;opacity:.55}
-.constellation :is(.service,.project-card):is(:hover,:focus-visible)::before {transform:scale(1.24);opacity:1}
-.constellation :is(.service,.project-card):is(:hover,:focus-visible) :is(.tool-copy,.project-copy) {color:var(--petal)}
-@media(max-width:760px){
- .services a:first-child {--x:24%;--y:27%}
- .services a:nth-child(2) {--x:79%;--y:40%}
- #openSsh {--x:17%;--y:62%}
- .buglab-card {--x:70%;--y:77%}
- .constellation .services a:nth-child(2) .tool-copy,.constellation .project-copy {left:auto;right:calc(100% + 29px)}
- .constellation .services a:nth-child(2) .tool-copy::before,.constellation .project-copy::before {right:auto;left:100%}
-}
-@media(max-height:440px){.services a:nth-child(2){--y:35%}}
-@media(prefers-reduced-motion:reduce){.constellation :is(.service,.project-card)::after {animation:none}}
 .stage .project-cover {position:absolute;top:36%;width:min(86%,480px);height:auto;padding:0;background:none;border:none;overflow:visible;opacity:0;transform:translateY(-40%) scale(.92);transition:opacity .35s,transform .45s}
 .stage .cover-glow {display:none}
 .stage .project-preview {border-radius:12px;border:1px solid #596376}

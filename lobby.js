@@ -133,34 +133,11 @@ function mountArtwork(canvas){
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
 
 
-// The four water lilies stay anchored while the pond moves underneath.
+// Pond navigation uses native links and the existing terminal action.
 function mountPond(canvas){
   const ctx=canvas.getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
-  let travelling=false,anchors=[];
-  function measure(){
-    anchors=links.map(link=>{
-      const box=link.getBoundingClientRect();
-      return {x:box.left+box.width/2,y:box.top+box.height/2};
-    });
-  }
-  for(const link of links)link.addEventListener('click',async event=>{
-    if(link.href&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey))return;
-    event.preventDefault();
-    if(travelling)return;
-    travelling=true;
-    const lily=link.getBoundingClientRect();
-    if(!reduced.matches&&canvas.animate){
-      const zoom=canvas.animate([{transform:'scale(1)'},{transform:'scale(4)',opacity:.1}],{
-        duration:390,easing:'cubic-bezier(.6,0,.8,.5)'});
-      canvas.style.transformOrigin=(lily.left+lily.width/2)+'px '+(lily.top+lily.height/2)+'px';
-      await zoom.finished.catch(()=>{});
-    }
-    travelling=false;
-    if(link.href)location.assign(link.href);
-    else openTerminal();
-  });
+  $('openSsh').addEventListener('click',openTerminal);
   if(!ctx)return;
   const {sin,cos,abs,hypot,exp}=Math;
 
@@ -168,71 +145,140 @@ function mountPond(canvas){
   let w=0,h=0,frame=0,last=0,time=0,power=0,water,length;
   const mouse={x:0,y:0,near:false,held:false};
   const waves=[];
-  const flecks=Array.from({length:1600},()=>[Math.random(),Math.random(),Math.random()*tau]);
-  const fish=[[.43,.39,-.68,1],[.62,.64,2.36,.88],[.27,.53,.3,.65],[.82,.44,-2.1,.73],[.48,.82,3.35,.55]]
-    .map(([u,v,a,size],id)=>({u,v,a,size,id,phase:id*2,panic:0}));
+  const flecks=Array.from({length:650},()=>[Math.random(),Math.random(),Math.random()*tau]);
+  const fish=[[.55,.24,-.43,1],[.56,.61,2.88,.84],[.19,.59,1.15,.63],[.82,.27,-1.98,.69],[.39,.77,-2.76,.55]]
+    .map(([u,v,a,size],id)=>({u,v,a,size,id,phase:id*2,panic:0,speed:.18,
+      spine:new Float32Array(51).fill(a),skin:paintSkin(id)}));
   function ripple(x,y){
     if(!reduced.matches)waves.push({x,y,start:time});
     if(waves.length>10)waves.shift();
   }
+  // Build a high-resolution skin once. The head faces left in texture space.
+  function paintSkin(id){
+    const image=document.createElement('canvas');
+    image.width=864;image.height=240;
+    const g=image.getContext('2d');
+    g.scale(2,2);g.translate(16,60);
+    const gold=id===1,ink=id===3;
+    const body=new Path2D('M0 0 C2 -24 42 -43 107 -44 C213 -46 270 -12 376 -9 L376 9 C270 12 213 46 107 44 C42 43 2 24 0 0Z');
+    g.save();g.clip(body);
+    g.fillStyle=gold?'#ffae27':ink?'#26383f':'#fff6df';g.fill(body);
+    let seed=927+id*37;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    function patch(x,y,rx,ry,color){
+      g.fillStyle=color;
+      g.beginPath();
+      for(let n=0;n<70;n++){
+        const a=tau*n/70,k=.92+.09*cos(5*a)+.07*sin(9*a)+rand()*.12;
+        g.lineTo(x+rx*k*cos(a),y+ry*k*sin(a));
+      }
+      g.closePath();g.fill();
+    }
+    if(gold){
+      for(let i=0;i<22;i++)patch(rand()*360,rand()*86-43,rand()*34,rand()*18,'#ffdf70');
+    }else{
+      const red=ink?'#fff5df':'#f13d17';
+      patch(46,0,25,23,red);
+      if(id!==2){
+        for(const x of [102,153,228,312]){
+          patch(x,rand()*50-25,30+rand()*22,23+rand()*24,red);
+          patch(x+20,rand()*70-35,12,13,red);
+        }
+        if(id===4||ink)for(let i=0;i<8;i++)patch(55+rand()*205,rand()*60-30,12,10,ink?'#ff6328':'#202735');
+      }
+    }
+    g.font='9px Consolas,monospace';
+    for(let i=0;i<35;i++)for(let j=-5;j<=5;j++){
+      const x=79+i*9,y=10*j+(i%2)*5;
+      g.strokeStyle='rgba(75,27,12,.18)';g.lineWidth=.85;
+      g.beginPath();g.arc(x,y,6,-.96,.96);g.stroke();
+      g.fillStyle='rgba(255,255,235,.48)';
+      g.fillText(rand()>.7?'+':'.',x,y+2);
+    }
+    const light=g.createLinearGradient(0,-44,0,44);
+    for(const [at,c] of [[0,'#18242688'],[.28,'#ffecbe13'],[.44,'#fffff948'],[.68,'#bd561311'],[1,'#131d3099']])light.addColorStop(at,c);
+    g.fillStyle=light;g.fill(body);g.restore();
+    for(const side of [-1,1]){
+      g.save();g.scale(1,side);
+      g.strokeStyle='#694c384d';g.lineWidth=1.8;g.beginPath();g.moveTo(65,37);g.quadraticCurveTo(83,30,82,11);g.stroke();
+      for(const [x,y,r,c] of [[35,26,7,'#d29a4b'],[34,26,5.6,'#101419'],[32,24,1.9,'white']]){
+        g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,tau);g.fill();
+      }
+      g.strokeStyle='#ffebcbcc';g.lineWidth=1.6;g.beginPath();g.moveTo(7,10);g.quadraticCurveTo(1,21,21,33);g.stroke();g.restore();
+    }
+    return image;
+  }
   function swim(f,dt){
-    const x=f.u*w,y=f.v*h,dx=mouse.x-x,dy=mouse.y-y;
-    const distance=hypot(dx,dy)||1;
-    let ax=cos(f.a),ay=sin(f.a);
-    const margin=Math.min(w,h)*.18;
-    const wall=n=>Math.max(0,1-n/margin);
-    let tx=ax+3*(wall(x)-wall(w-x)),ty=ay+3*(wall(y)-wall(h-y));
+    const x=f.u*w,y=f.v*h,L=length*f.size;
+    const dx=mouse.x-x,dy=mouse.y-y,d=hypot(dx,dy)||1;
+    let tx=cos(f.a),ty=sin(f.a);
     if(f.panic>0){
-      tx-=dx/distance*2;ty-=dy/distance*2;
+      tx-=dx/d*2;ty-=dy/d*2;
     }else if(mouse.near||power>.02){
-      const pull=distance>75?1.35:-.6;
-      tx+=(dx*pull-dy*power*4)/distance;ty+=(dy*pull+dx*power*4)/distance;
+      const pull=Math.tanh((d-L*.42)/55);
+      tx+=(dx*pull-dy*power*3)/d;ty+=(dy*pull+dx*power*3)/d;
     }
     for(const other of fish){
       if(f===other)continue;
-      const rx=x-other.u*w,ry=y-other.v*h,d=hypot(rx,ry)||1;
-      const push=2*Math.max(0,1-d/(length*.68));
-      tx+=rx/d*push;ty+=ry/d*push;
+      const rx=x-other.u*w,ry=y-other.v*h,dist=hypot(rx,ry)||1;
+      const push=2.6*Math.max(0,1-dist/(length*.55));
+      tx+=rx/dist*push;ty+=ry/dist*push;
     }
-    // Keep the shoreline stronger than cursor attraction, even during a vortex.
-    tx+=8*(wall(x)-wall(w-x))**3;
-    ty+=8*(wall(y)-wall(h-y))**3;
+    const margin=Math.min(Math.min(w,h)*.28,L*.67);
+    const wall=n=>Math.max(0,1-n/margin)**2;
+    tx+=9*(wall(x)-wall(w-x));ty+=9*(wall(y)-wall(h-y-60));
     const angle=Math.atan2(ty,tx)-f.a;
-    f.a+=dt*(Math.atan2(sin(angle),cos(angle))*2.3+.31*sin(time*.82+f.id));
+    const turn=Math.atan2(sin(angle),cos(angle));
+    f.a+=dt*(Math.tanh(turn*1.7)*(1.5+f.panic*2)+.34*sin(time*.9+f.id));
     f.panic=Math.max(0,f.panic-dt);
-    const speed=length*(.19+.045*sin(time+f.id)+f.panic*.88+power*.65);
-    f.phase+=dt*(3.1+f.panic*6+power*3);
-    f.u=Math.max(.025,Math.min(.975,f.u+cos(f.a)*speed*dt/w));
-    f.v=Math.max(.035,Math.min(.965,f.v+sin(f.a)*speed*dt/h));
+    const pace=.14+.15*(.5+.5*sin(time*1.65+f.id))**3+f.panic*.66+power*.47;
+    f.speed+=(pace-f.speed)*(1-exp(-dt*4));
+    f.phase+=dt*(1.8+f.speed*7);
+    f.u=Math.max(.015,Math.min(.985,f.u+cos(f.a)*f.speed*L*dt/w));
+    f.v=Math.max(.02,Math.min(.97,f.v+sin(f.a)*f.speed*L*dt/h));
+    for(let i=50;i>0;i--)f.spine[i]+=(f.spine[i-1]-f.spine[i])*(1-exp(-dt*(40+55*f.speed)));
+    f.spine[0]=f.a;
   }
-
-  // Sample the body, fins and forked tail along a travelling spine wave.
-  function koi(f){
-    const L=length*f.size,font=Math.max(5.5,L/35);
-    ctx.save();ctx.translate(f.u*w,f.v*h);ctx.rotate(f.a);
-    ctx.font=font+'px Consolas, monospace';
-    const gold=f.id===1||f.id===4;
-    for(let i=0;i<=54;i++){
-      const u=i/54;
-      const bend=L*(.012+.145*u*u)*sin(f.phase-u*5);
-      const girth=.118*Math.sqrt(Math.max(0,1-((u-.3)/.49)**2))*(1-.48*u);
-      const width=u<.79?girth*(u<.11?Math.sqrt(u/.11):1):.027+(u-.79)*.43;
-      const fin=abs(u-.31)<.105?.218-.95*abs(u-.29):abs(u-.62)<.07?.128-.83*abs(u-.61):0;
-      const limit=Math.max(width,fin);
-      for(let j=-Math.floor(limit*L/font);j<=limit*L/font;j++){
-        const v=j*font/L,b=abs(v);
-        if(u>.91&&b<(u-.91)*.76)continue;
-        const edge=b/width,eye=i===7&&abs(j)===Math.floor(width*L/font);
-        const patch=sin(u*23+f.id*7+v*14)+cos(v*37-u*6)+.5*sin(55*u+v*47);
-        const red=patch>.42||hypot(u-.13,v)<.065;
-        const tail=u>.79||edge>1;
-        ctx.globalAlpha=tail?.72:.98;
-        ctx.fillStyle=eye?'#10181b':tail?(gold?'#ffba49':'#ffcbb3'):gold?(patch>.15?'#ffe592':'#f59523'):red?(patch>1?'#ff542c':'#ff8350'):f.id===3&&patch<-.6?'#466167':'#fff6df';
-        const glyph=eye?'@':tail?(j<0?'/':j>0?String.fromCharCode(92):'='):edge>.8?'+':red?'#':(i+j)%3?'o':'@';
-        ctx.fillText(glyph,L*(.34-u),bend+j*font);
-      }
+  function fin(x,y,angle,scale,side,tail,gold){
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,side*scale);
+    const shape=new Path2D(tail?'M-12 -5 Q32 9 128 57 Q105 5 58 0 Q32 -4 -12 -8Z':'M0 0 Q17 55 84 55 Q91 21 22 -5Z');
+    const tint=ctx.createLinearGradient(0,0,110,30);
+    tint.addColorStop(0,gold?'#ff9917':'#ffb994');tint.addColorStop(.62,gold?'#ffcf65bc':'#fff4deb5');tint.addColorStop(1,'#fffde966');
+    ctx.fillStyle=tint;ctx.fill(shape);ctx.clip(shape);
+    ctx.strokeStyle='#fffce9aa';ctx.lineWidth=1.2;
+    for(let i=0;i<15;i++){
+      ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(50,i*2-12,130,i*6);ctx.stroke();
     }
     ctx.restore();
+  }
+  function koi(f){
+    const scale=length*f.size/500,gold=f.id===1;
+    let x=f.u*w,y=f.v*h;
+    const path=[];
+    for(let i=0;i<=50;i++){
+      const u=i/50;
+      const a=f.spine[i]+Math.PI+(.025+u*u*(.46+f.speed*.55))*sin(f.phase-u*5.3);
+      path.push({x,y,a});
+      x+=7.5*scale*cos(a);y+=7.5*scale*sin(a);
+    }
+    ctx.beginPath();
+    for(const p of path)ctx.lineTo(p.x+10*scale,p.y+22*scale);
+    ctx.lineWidth=48*scale;ctx.lineCap='round';ctx.strokeStyle='#000c122e';ctx.stroke();
+    const tail=path[50];
+    for(const side of [-1,1]){
+      fin(tail.x,tail.y,tail.a+side*.09*sin(f.phase),scale,side,true,gold);
+      for(const i of [13,31]){
+        const p=path[i],offset=side*scale*(i===13?32:18);
+        fin(p.x-sin(p.a)*offset,p.y+cos(p.a)*offset,p.a+side*(.12+.24*sin(f.phase+i)),scale*(i===13?1:.55),side,false,gold);
+      }
+    }
+    // Overlapping strips rotate independently, so bends travel down the back.
+    for(let i=49;i>=0;i--){
+      const p=path[i],start=i===0?-14:0;
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);
+      ctx.drawImage(f.skin,2*(16+i*7.5+start),0,2*(10-start),240,start*scale,-60*scale,(10-start)*scale,120*scale);
+      ctx.restore();
+    }
   }
   function schedule(){
     if(w&&h&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
@@ -284,23 +330,24 @@ function mountPond(canvas){
     canvas.width=w*ratio;canvas.height=h*ratio;
     ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.textAlign='center';ctx.textBaseline='middle';
-    length=Math.min(w*.39,h*.34,355);
+    length=Math.min(w*.49,h*.44,440);
     water=ctx.createRadialGradient(w*.48,h*.42,0,w*.48,h*.42,Math.max(w,h)*.69);
     water.addColorStop(0,'#102d30');water.addColorStop(.58,'#07191e');water.addColorStop(1,'#02080d');
-    measure();last=0;draw(Math.max(24,performance.now()));
+    last=0;draw(Math.max(24,performance.now()));
   }).observe(canvas);
   function move(e){
     if(!w||!h||reduced.matches)return;
+    if(e.target.closest('nav,.orbit-toggle')){mouse.near=false;return}
     mouse.x=e.clientX;mouse.y=e.clientY;mouse.near=true;
   }
   window.addEventListener('pointermove',move);
   window.addEventListener('pointerdown',e=>{
-    if(e.button!==0||e.target.closest('a,button,#hubMenu')||$('hubMenu').matches(':popover-open')||!w||!h||reduced.matches)return;
+    if(e.button!==0||e.target.closest('a,button,nav')||$('hubMenu').matches(':popover-open')||!w||!h||reduced.matches)return;
     move(e);mouse.held=true;ripple(mouse.x,mouse.y);
     for(const f of fish){
       const dx=f.u*w-mouse.x,dy=f.v*h-mouse.y;
       f.panic=1.2*exp(-hypot(dx,dy)/420);
-      if(f.panic>.6)f.a=Math.atan2(dy,dx);
+
     }
   });
   function release(e){
@@ -310,11 +357,6 @@ function mountPond(canvas){
   }
   for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,release);
   document.addEventListener('pointerleave',release);
-  links.forEach((link,i)=>{
-    function wake(){if(anchors[i])ripple(anchors[i].x,anchors[i].y)}
-    link.addEventListener('pointerenter',wake);
-    link.addEventListener('focus',wake);
-  });
   reduced.addEventListener('change',schedule);
   document.addEventListener('visibilitychange',schedule);
 }
