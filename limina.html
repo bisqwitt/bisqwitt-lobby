@@ -39,6 +39,10 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const {sin,cos,exp,abs,hypot}=Math;
 let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5,hover=-1,lights=0,press=false,charge=0;
 const waves=[];
+let portal,journey;
+const veil=document.createElement('div');
+veil.style.cssText='position:fixed;inset:0;background:#fff1d8;opacity:0;pointer-events:none';
+document.body.append(veil);
 function resize(){
  W=innerWidth;H=innerHeight;const ratio=Math.min(2,devicePixelRatio);
  canvas.width=W*ratio;canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -64,6 +68,7 @@ function paint(now,force=false){
  const small=W<720,sea=Math.round(H*(small?.51:.566)/S)*S;
  const high=Math.min(H*.21,W*.265)*(1+lights*.075+charge*.3);
  const cx=W*(.5+(x-.5)*.035),half=high*(.27+charge*.12);
+ portal={cx,sea,half,high};
  const bg=ctx.createLinearGradient(0,0,0,H);
  for(const [at,col] of [[0,'#07152c'],[.32,'#203a58'],[.51,'#53637a'],[sea/H+.002,'#142d48'],[.83,'#07192d'],[1,'#030c18']])bg.addColorStop(at,col);
  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
@@ -105,36 +110,65 @@ function paint(now,force=false){
          color='#ffb78f';glyph=edge<D?'+':'.';alpha=.75;
        }
      }else{
-       const depth=(Y-sea)/H;
-       let wave=sin(j*9+T*1.6+i*.12)+.6*cos(i*.25+T*1.8-j*4);
+       // Compress distant crests and let nearby ripples spread into ellipses.
+       const depth=(Y-sea)/(H-sea);
+       const z=Math.log1p(6*depth);
+       const swell=sin(z*17-T*2.1+2*sin(u*8+T*.45));
+       const chop=cos(z*29-T*3.3+u*19+1.2*sin(T*.72-u*14));
+       let wave=.56*swell+.32*chop+.17*sin(z*39+u*41-T*2.7);
+       let wake=0;
        for(const ring of waves){
-         const age=T-ring.t,d=hypot(X-ring.x,(Y-ring.y)*2.2)-age*W*.29;
-         if(abs(d)<70)wave+=3.5*cos(d*.14)*exp(-d*d/1650)*(1-age/2.5);
+         const age=T-ring.t;
+         const rx=X-ring.x,ry=(Y-ring.y)*ring.aspect;
+         const radius=age*ring.speed;
+         if(abs(rx)>radius+60||abs(ry)>radius+60)continue;
+         const d=Math.sqrt(rx*rx+ry*ry)-radius;
+         if(d>44||d< -108)continue;
+         wake+=ring.strength*cos(.139*d)*exp(-((d+18)**2)/2600)*(1-age/2.5)**2;
        }
-       const flicker=sin(j*7.91+T*1.2);
-       const distance=abs(X-cx+wave*high*(.025+depth*.39));
-       const beam=exp(-Math.pow(distance/(half*(1+depth+.22*flicker)),2));
-       const shine=beam*(.79+.19*flicker+.12*wave)*exp(-depth*4.4)+.34*exp(-depth*110);
-       if(shine>.13){
-         color=shine>.55?'#fff1c1':'#ffa479';alpha=Math.min(1,shine*1.6);
-         glyph=shine>.73?'#':shine>.48?'=':wave>0?'~':'-';
+       wave+=wake;
+       const width=half*(.84+.58*depth+.18*swell);
+       const offset=wave*high*(.026+depth*.22)+chop*depth*11;
+       const beam=exp(-(((X-cx+offset)/width)**2));
+       const glint=.62+.31*wave+.19*chop+.17*g;
+       const shine=beam*Math.max(.09,glint)*exp(-depth*2.1)+.33*exp(-depth*58);
+       if(shine>.105){
+         color=shine>.57?'#fff2ce':shine>.29?'#ffbd8e':'#ff9469';
+         alpha=Math.min(1,shine*1.7);
+         glyph=shine>.76?'#':shine>.43?'=':wave>0?'~':'-';
        }else{
-         color='#80b9de';alpha=Math.min(.8,(.11+.09*abs(wave))*(1-depth*1.9));
-         glyph=wave>1.1?'=':g>.64?'~':g>.28?'-':'.';
+         color=wake>.22?'#d4efff':'#80b9de';
+         alpha=Math.min(.9,(.1+.12*wave+.11*g+.48*abs(wake))*(1-depth*.72));
+         alpha=Math.max(.025,alpha);
+         glyph=wave>.65?'=':wave>.25?'~':g>.35?'-':'.';
        }
+       ctx.globalAlpha=alpha;
+       ctx.fillStyle=color;
+       ctx.fillText(glyph,X,Y+Math.tanh(wave)*S*(.12+.27*depth));
+       continue;
      }
      if(glyph){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(glyph,X,Y)}
    }
  }
  ctx.globalAlpha=1;
 }
-function ripple(a,b){
- if(reduce.matches)return;
- waves.push({x:a,y:Math.max(b,H*(W<720?.51:.566)),t:T});
- if(waves.length>5)waves.shift();
+function ripple(a,b,strength=1.5){
+ if(reduce.matches||journey)return;
+ const depth=Math.max(0,(b-portal.sea)/(H-portal.sea));
+ waves.push({x:a,y:Math.max(b,portal.sea),t:T,strength,aspect:3.8-depth*2.1,speed:155+depth*115});
+ if(waves.length>7)waves.shift();
 }
-window.onpointermove=e=>{px=e.clientX/W;py=e.clientY/H;if(py>.55&&T-(waves.at(-1)?.t??-1)>.22)ripple(e.clientX,e.clientY)};
-canvas.onpointerdown=e=>{press=true;ripple(e.clientX,e.clientY)};
+function overDoor(e){
+ return abs(e.clientX-portal.cx)<=portal.half+6&&e.clientY>=portal.sea-portal.high&&e.clientY<=portal.sea;
+}
+window.onpointermove=e=>{
+ if(journey)return;
+ px=e.clientX/W;py=e.clientY/H;
+ canvas.style.cursor=overDoor(e)?'pointer':'default';
+ if(e.clientY>portal.sea&&T-(waves.at(-1)?.t??-1)>.115)ripple(e.clientX,e.clientY,.85);
+};
+canvas.onpointerdown=e=>{press=true;ripple(e.clientX,e.clientY,2.6)};
+canvas.onclick=e=>{if(overDoor(e))enter()};
 window.onpointerup=window.onpointercancel=window.onblur=()=>{press=false};
 document.querySelectorAll('nav>*').forEach((el,i)=>{
  el.onpointerenter=el.onfocus=()=>{hover=i;const r=el.getBoundingClientRect();ripple(r.left+r.width/2,r.top)};
@@ -142,7 +176,43 @@ document.querySelectorAll('nav>*').forEach((el,i)=>{
 });
 let timer;
 function note(text){clearTimeout(timer);document.querySelector('output').textContent=text;timer=setTimeout(()=>document.querySelector('output').textContent='',3500)}
-document.querySelector('#ssh').onclick=()=>note('Vorschau · SSH ist nur im angemeldeten Hub verfügbar.');
+function resetJourney(){
+ if(!journey)return;
+ for(const animation of journey)animation.cancel();
+ journey=null;press=false;hover=-1;
+}
+async function enter(link){
+ if(journey)return;
+ const url=link?.href;
+ if(!reduce.matches){
+   const {cx,sea,high,half}=portal;
+   const dx=W/2-cx,dy=H/2-(sea-high*.5);
+   const end=Math.max(W/(2*half),H/high)*1.16;
+   canvas.style.transformOrigin=cx+'px '+(sea-high*.5)+'px';
+   const frames=[0,.18,.38,.57,.72,.84,.93,1].map(p=>({
+     offset:p,transform:'translate('+dx*p+'px,'+dy*p+'px) scale('+(1/(1-(1-1/end)*p**1.6))+')'
+   }));
+   const options={duration:1220,fill:'forwards'};
+   journey=[
+     canvas.animate(frames,options),
+     ...[...document.querySelectorAll('header,nav,output')].map(el=>el.animate([{opacity:1},{opacity:0}],{duration:290,fill:'forwards'})),
+     veil.animate([{opacity:0},{offset:.62,opacity:.04},{offset:.9,opacity:.46},{opacity:1}],options)
+   ];
+   try{await journey[0].finished}catch{return}
+ }
+ if(url){location.assign(url);return}
+ resetJourney();
+ if(!reduce.matches)veil.animate([{opacity:1},{opacity:0}],{duration:650});
+ if(link)note('Vorschau · SSH ist nur im angemeldeten Hub verfügbar.');
+}
+for(const el of document.querySelectorAll('nav > *,header a')){
+ el.addEventListener('click',event=>{
+   if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();enter(el);
+ });
+}
+window.addEventListener('pageshow',resetJourney);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')resetJourney()});
 document.querySelector('#logout').onclick=()=>note('Vorschau · Deine Anmeldung bleibt unverändert.');
 document.querySelector('#home').onclick=()=>{px=py=.5;ripple(W/2,H*.55)};
 window.onresize=resize;reduce.onchange=resize;resize();
