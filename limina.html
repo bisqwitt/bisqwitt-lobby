@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Limina / bisqwitt.dev</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071526;color:#fff2dd;font:18px Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header,nav{position:fixed;display:flex;align-items:center;justify-content:space-between;left:4%;right:4%;pointer-events:none}
+header{top:4%;gap:16px}header div{display:flex;gap:2.4vw}
+button,a{pointer-events:auto;color:inherit;background:none;border:0;text-decoration:none;padding:0;font:inherit;cursor:pointer;text-shadow:0 2px 9px #06182e}
+button:hover,a:hover,button:focus-visible,a:focus-visible{color:#ffbd8e}
+#home{font-size:clamp(21px,2.3vw,40px);letter-spacing:-.05em}
+nav{bottom:15%;left:5%;right:5%;font-size:clamp(23px,2.8vw,58px);letter-spacing:-.04em}
+nav>*{display:flex;gap:.42em;align-items:center;border-bottom:1px solid #ffefceaa;padding:0 0 .34em;transition:transform .4s,color .35s}
+nav>*:after{content:'\2197';font: .66em system-ui;transition:transform .35s}
+nav>*:is(:hover,:focus-visible){transform:translateY(-6px)}
+nav>*:is(:hover,:focus-visible):after{transform:translate(4px,-4px)}
+output{position:fixed;bottom:4%;width:100%;text-align:center;font:13px system-ui;pointer-events:none}
+@media(max-width:720px){header{font-size:13px;flex-wrap:wrap;top:22px}header div{gap:13px}nav{display:grid;grid-template-columns:auto auto;gap:24px 6px;bottom:12%;font-size:clamp(17px,4.65vw,28px)}nav>*{justify-content:space-between}}
+@media(prefers-reduced-motion:reduce){nav>*,nav>*:after{transition:none}}
+</style>
+<canvas aria-hidden="true"></canvas>
+<header><button id="home">bisqwitt.dev</button><div>
+<a href="https://monitoring.bisqwitt.dev/">Monitoring</a>
+<a href="https://bisqwitt.dev/analytics">Analytics</a>
+<button id="logout">Abmelden</button></div></header>
+<nav aria-label="Workspace">
+<a href="https://codex-hub.bisqwitt.dev/">Codex Hub</a>
+<a href="https://storage.bisqwitt.dev/">Cloud-Speicher</a>
+<button id="ssh">SSH Terminal</button>
+<a href="https://buglab.bisqwitt.dev/">BugLab</a>
+</nav>
+<output></output>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const {sin,cos,exp,abs,hypot}=Math;
+let W,H,S,D,T=0,last=0,frame,px=.5,py=.5,x=.5,y=.5,hover=-1,lights=0,press=false,charge=0;
+const waves=[];
+function resize(){
+ W=innerWidth;H=innerHeight;const ratio=Math.min(2,devicePixelRatio);
+ canvas.width=W*ratio;canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
+ S=Math.max(7,Math.min(13,W/140));D=S*.62;
+ ctx.font=S+'px Consolas,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+ last=0;paint(performance.now(),true)
+}
+function grain(i,j){
+ const a=Math.imul(i,374761393)+Math.imul(j,668265263);
+ return (Math.imul(a^(a>>>13),1274126177)>>>0)/4294967296;
+}
+function paint(now,force=false){
+ cancelAnimationFrame(frame);
+ const still=reduce.matches;
+ if(!still)frame=requestAnimationFrame(paint);
+ if(force!==true&&now-last<38)return;
+ const dt=Math.min(.06,(now-last)/1000);last=now;
+ if(!still)T+=dt;
+ const ease=still?1:1-exp(-dt*6);
+ x+=((still?.5:px)-x)*ease;y+=((still?.5:py)-y)*ease;
+ lights+=((hover<0?0:1)-lights)*ease;
+ charge=still?0:Math.min(1,Math.max(0,charge+dt*(press?.8:-.6)));
+ const small=W<720,sea=Math.round(H*(small?.51:.566)/S)*S;
+ const high=Math.min(H*.21,W*.265)*(1+lights*.075+charge*.3);
+ const cx=W*(.5+(x-.5)*.035),half=high*(.27+charge*.12);
+ const bg=ctx.createLinearGradient(0,0,0,H);
+ for(const [at,col] of [[0,'#07152c'],[.32,'#203a58'],[.51,'#53637a'],[sea/H+.002,'#142d48'],[.83,'#07192d'],[1,'#030c18']])bg.addColorStop(at,col);
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ const halo=ctx.createRadialGradient(cx,sea-high*.38,0,cx,sea-high*.38,high*1.42);
+ halo.addColorStop(0,'#ffae7899');halo.addColorStop(.45,'#ff968133');halo.addColorStop(1,'#ff948000');
+ ctx.fillStyle=halo;ctx.fillRect(0,0,W,H);
+ while(waves.length&&T-waves[0].t>2.5)waves.shift();
+ const fire=ctx.createLinearGradient(0,sea-high,0,sea);
+ fire.addColorStop(0,'#ffae7870');fire.addColorStop(1,'#ff995499');
+ ctx.fillStyle=fire;ctx.fillRect(cx-half,sea-high,half*2,high);
+ const colors=['#355475','#224466','#102e4d','#081f38','#05162d'];
+ for(let i=0;i*D<W;i++){
+   const X=(i+.5)*D,u=X/W,dx=abs(X-cx),ridges=[];
+   for(let k=0;k<5;k++){
+     const a=u+(x-.5)*.018*(k+1)+k*2.31;
+     const valley=(.5+.47*cos(6.28*u));
+     const rough=.052*sin(9*a)+.023*cos(24*a)+.009*sin(54*a)+.003*cos(124*a)+.005*grain(i,k);
+     ridges.push(sea-H*(.19-k*.049+.13*valley+rough+(y-.5)*k*.009));
+   }
+   for(let j=0;j*S<H;j++){
+     const Y=(j+.5)*S,v=Y/H,g=grain(i,j);
+     let glyph='',color='',alpha=1;
+     if(Y<sea){
+       if(g>.987){glyph=g>.998?'+':'.';color='#ffedd7';alpha=.43+.24*sin(T+i)}
+       else if(g>.68){glyph='.';color='#8da6ca';alpha=.22}
+       for(let k=4;k>=0;k--){
+         if(Y<ridges[k])continue;
+         const fog=exp(-(sea-Y)/(H*.053));
+         color=colors[k];alpha=(.92-.46*fog);
+         glyph=':+=x%#@@'[Math.floor(3+g*4.99-3*fog)];
+         break;
+       }
+       const edge=Math.max(dx-half,sea-high-Y);
+       if(edge<0){
+         alpha=1;
+         glyph=edge>-S?'#':'@8%#'[Math.floor(g*4)];
+         color=edge>-S?'#fffbe3':g>.48?'#ffe0b0':'#ffb587';
+       }else if(edge<high*.38&&g<exp(-edge/(high*.13))){
+         color='#ffb78f';glyph=edge<D?'+':'.';alpha=.75;
+       }
+     }else{
+       const depth=(Y-sea)/H;
+       let wave=sin(j*9+T*1.6+i*.12)+.6*cos(i*.25+T*1.8-j*4);
+       for(const ring of waves){
+         const age=T-ring.t,d=hypot(X-ring.x,(Y-ring.y)*2.2)-age*W*.29;
+         if(abs(d)<70)wave+=3.5*cos(d*.14)*exp(-d*d/1650)*(1-age/2.5);
+       }
+       const flicker=sin(j*7.91+T*1.2);
+       const distance=abs(X-cx+wave*high*(.025+depth*.39));
+       const beam=exp(-Math.pow(distance/(half*(1+depth+.22*flicker)),2));
+       const shine=beam*(.79+.19*flicker+.12*wave)*exp(-depth*4.4)+.34*exp(-depth*110);
+       if(shine>.13){
+         color=shine>.55?'#fff1c1':'#ffa479';alpha=Math.min(1,shine*1.6);
+         glyph=shine>.73?'#':shine>.48?'=':wave>0?'~':'-';
+       }else{
+         color='#80b9de';alpha=Math.min(.8,(.11+.09*abs(wave))*(1-depth*1.9));
+         glyph=wave>1.1?'=':g>.64?'~':g>.28?'-':'.';
+       }
+     }
+     if(glyph){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(glyph,X,Y)}
+   }
+ }
+ ctx.globalAlpha=1;
+}
+function ripple(a,b){
+ if(reduce.matches)return;
+ waves.push({x:a,y:Math.max(b,H*(W<720?.51:.566)),t:T});
+ if(waves.length>5)waves.shift();
+}
+window.onpointermove=e=>{px=e.clientX/W;py=e.clientY/H;if(py>.55&&T-(waves.at(-1)?.t??-1)>.22)ripple(e.clientX,e.clientY)};
+canvas.onpointerdown=e=>{press=true;ripple(e.clientX,e.clientY)};
+window.onpointerup=window.onpointercancel=window.onblur=()=>{press=false};
+document.querySelectorAll('nav>*').forEach((el,i)=>{
+ el.onpointerenter=el.onfocus=()=>{hover=i;const r=el.getBoundingClientRect();ripple(r.left+r.width/2,r.top)};
+ el.onpointerleave=el.onblur=()=>hover=-1;
+});
+let timer;
+function note(text){clearTimeout(timer);document.querySelector('output').textContent=text;timer=setTimeout(()=>document.querySelector('output').textContent='',3500)}
+document.querySelector('#ssh').onclick=()=>note('Vorschau · SSH ist nur im angemeldeten Hub verfügbar.');
+document.querySelector('#logout').onclick=()=>note('Vorschau · Deine Anmeldung bleibt unverändert.');
+document.querySelector('#home').onclick=()=>{px=py=.5;ripple(W/2,H*.55)};
+window.onresize=resize;reduce.onchange=resize;resize();
+</script>
+</html>
