@@ -131,50 +131,30 @@ function mountArtwork(canvas){
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
 
 
-// Each glyph has a home on one wing and independent spring motion.
-function mountButterfly(canvas){
+// Orbiting ASCII particles keep independent spring offsets for pointer interactions.
+function mountGalaxy(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
   const {sin,cos,abs,hypot,exp}=Math;
-  const upper=new Path2D('M 8 -10 C 42 -98 214 -188 294 -186 C 330 -183 258 -51 227 -19 Q 202 18 150 21 L 8 10 Z');
-  const lower=new Path2D('M 8 12 Q 107 -9 198 15 Q 243 45 202 75 Q 211 96 174 110 Q 162 136 144 127 Q 140 139 117 139 L 99 183 L 98 140 Q 71 143 60 120 Q 21 118 8 12 Z');
-  const palette=['#6a97c0','#88bfff','#a9e8f5','#ffb76a','#fff0cb'];
+  const palette=['#7992c9','#8bd1ff','#e2edff','#ffb476','#fff1d0'];
+  let spin=0,momentum=0,tilt=.53;
   const pointer={x:0,y:0,inside:false,held:false,speed:0,last:0};
   let w,h,size,cx,cy,scale,frame,last=0,t=0,turn=0,hover=-1,particles=[];
   const dust=Array.from({length:160},()=>[Math.random(),Math.random(),Math.random()*6]);
   function build(){
-    particles=[];
-    function pair(x,y,glyph,color){
-      for(const side of [-1,1])particles.push({x,y,side,glyph,color,dx:0,dy:0,vx:0,vy:0});
-    }
-    const pitch=Math.max(6.5,size/scale);
-    for(let y=-187;y<184;y+=pitch){
-      for(let x=9;x<310;x+=pitch*.62){
-        const top=ctx.isPointInPath(upper,x,y);
-        if(!top&&!ctx.isPointInPath(lower,x,y))continue;
-        const path=top?upper:lower;
-        const edge=!ctx.isPointInPath(path,x+10,y)||!ctx.isPointInPath(path,x-9,y)||
-          !ctx.isPointInPath(path,x,y+10)||!ctx.isPointInPath(path,x,y-10);
-        const r=hypot(x,y),angle=Math.atan2(y,x);
-        const vein=abs(sin(angle*(top?21:15)+r*.006));
-        const eye=top?hypot((x-219)/35,(y+105)/26):hypot((x-113)/26,(y-83)/25);
-        const band=abs(r-(top?251:154)-12*cos(angle*16));
-        const tone=.5+.5*cos(r*.044+angle*4);
-        if(edge)pair(x,y,'+',2);
-        else if(eye<.42)pair(x,y,'@',4);
-        else if(eye<.83)continue;
-        else if(eye<1.15)pair(x,y,'O',3);
-        else if(band<7)pair(x,y,'#',4);
-        else if(band<16)pair(x,y,'*',3);
-        else if(vein<.24)pair(x,y,'=',2);
-        else if(r> (top?255:155))pair(x,y,vein>.89?'o':'.',vein>.89?4:0);
-        else pair(x,y,'..:+x%#'[Math.floor(tone*6.99)],tone>.65?1:0);
-      }
-    }
-    for(let y=-46;y<92;y+=pitch)pair(3,y,y<18?'#':':',4);
-    for(let i=0;i<14;i++)pair(4+i*1.6+i*i*.25,-44-i*5,i===13?'o':'.',4);
+    const count=Math.max(1250,Math.min(5600,Math.round(scale*3800)));
+    particles=Array.from({length:count},(_,i)=>{
+      const r=.035+.965*Math.random()**1.24;
+      const scatter=Math.random()+Math.random()+Math.random()-1.5;
+      const angle=i%3*Math.PI*2/3+5.9*Math.log(1+r*2.5)+scatter*(.28+.42*r)+(Math.random()<.15?Math.random()*6:0);
+      const core=r<.2;
+      const chars=core?'*+o#@':r>.74?'...:+':'..:+x*o';
+      const color=core?(i%3?4:3):i%13===0?3:Math.floor(Math.random()*3);
+      return {r,angle,z:(Math.random()-.5)*(core?30:12),color,glyph:chars[Math.floor(Math.random()*chars.length)],
+        alpha:(.48+.52*Math.random())*(1-r**4),dx:0,dy:0,vx:0,vy:0};
+    });
   }
   function schedule(){
     if(!frame&&w&&h&&!document.hidden)frame=requestAnimationFrame(draw);
@@ -189,17 +169,17 @@ function mountButterfly(canvas){
     const mobile=w<=760,base=h*(mobile?.296:.398);
     const active=pointer.inside&&!still;
     const aim=hover<0?.5:(hover+.5)/links.length;
-    const gain=pointer.held?.85:.22;
-    const tx=w*(.5+(aim-.5)*.54)+(active?(pointer.x-w*.5)*gain:0);
-    const ty=base+(active?(pointer.y-base)*gain*.66:0)+7*sin(t*1.4);
+    const tx=w*(.5+(aim-.5)*.24)+(active?(pointer.x-w*.5)*.12:0);
+    const ty=base+(active?(pointer.y-base)*.085:0);
     const ease=still?1:1-exp(-dt*5);
-    const margin=Math.min(w*.49,scale*330);
-    cx+=(Math.max(margin,Math.min(w-margin,tx))-cx)*ease;
-    const ceiling=Math.min(base,72+scale*212);
-    cy+=(Math.max(ceiling,Math.min(base*1.17,ty))-cy)*ease;
-    turn+=((active?(pointer.x/w-.5)*.22:0)-turn)*ease;
-    const beat=.5+.5*sin(t*2.5+.72*sin(t*1.9));
-    const flap=still?1:1-(pointer.held?.48:.22)*beat**3;
+    cx+=(tx-cx)*ease;
+    cy+=(ty-cy)*ease;
+    turn+=(-.22+(active?(pointer.x/w-.5)*.43:0)-turn)*ease;
+    tilt+=(.51+(active?(pointer.y/h-.4)*.32:0)-tilt)*ease;
+    if(!still){
+      spin+=dt*(.14+momentum);
+      momentum*=exp(-dt*1.7);
+    }
     ctx.fillStyle='#06080e';ctx.fillRect(0,0,w,h);
     ctx.fillStyle='#a6dfff';
     for(const [u,v,a] of dust){
@@ -209,7 +189,10 @@ function mountButterfly(canvas){
     ctx.globalAlpha=1;
     const c=cos(turn),s=sin(turn);
     for(const p of particles){
-      const x=p.side*p.x*scale*flap,y=scale*(p.y-(1-flap)*p.x*.36);
+      const angle=p.angle+spin+.16*sin(t*.55+p.r*5);
+      const radius=scale*337*p.r;
+      const x=radius*cos(angle),y=radius*sin(angle)*tilt+p.z*scale;
+      ctx.globalAlpha=p.alpha;
       const homeX=cx+x*c-y*s,homeY=cy+y*c+x*s;
       if(still){p.dx=p.dy=p.vx=p.vy=0}
       else{
@@ -227,6 +210,7 @@ function mountButterfly(canvas){
       ctx.fillStyle=palette[p.color];
       ctx.fillText(p.glyph,homeX+p.dx,homeY+p.dy);
     }
+    ctx.globalAlpha=1;
     pointer.speed*=exp(-dt*5);
     if(!still)schedule();
   }
@@ -247,7 +231,14 @@ function mountButterfly(canvas){
   function move(e){
     if(!w||!h||reduced.matches)return;
     const now=performance.now();
-    const distance=hypot(e.clientX-pointer.x,e.clientY-pointer.y);
+    const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
+    const distance=hypot(dx,dy);
+    if(pointer.held){
+      const rx=pointer.x-cx,ry=pointer.y-cy;
+      const delta=(rx*dy-ry*dx)/(rx*rx+ry*ry+1600);
+      spin+=delta;
+      momentum=Math.max(-4,Math.min(4,momentum+delta*1.8));
+    }
     if(pointer.inside)pointer.speed=Math.max(pointer.speed,Math.min(2,distance/Math.max(8,now-pointer.last)));
     Object.assign(pointer,{inside:true,x:e.clientX,y:e.clientY,last:now});
   }
@@ -274,4 +265,4 @@ function mountButterfly(canvas){
   reduced.addEventListener('change',schedule);
   document.addEventListener('visibilitychange',schedule);
 }
-mountButterfly($('sculpture'));
+mountGalaxy($('sculpture'));
