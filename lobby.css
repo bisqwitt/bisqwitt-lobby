@@ -167,10 +167,24 @@ input:focus-visible, select:focus-visible { outline-offset: 1px; }
 .sr-title {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 
 body:has(#dashboard:not([hidden])) {--bg:#07090e;--text:#f4f6fa;--accent:#a6dfff;--line:#ffffff26;--muted:#bec5d0}
-.shell:has(#dashboard:not([hidden])) footer {display:none}
-.shell:has(#dashboard:not([hidden])) .top {position:relative;z-index:2;border:0}
-.shell:has(#dashboard:not([hidden])) .domain {color:var(--accent)}
-.workspace-layout {min-height:calc(100svh - 82px);display:grid;grid-template-columns:3fr 1fr;align-content:end;padding:48vh 0 8svh;gap:3vw}
+.shell:has(#dashboard:not([hidden])) :is(footer,.top) {display:none}
+
+.workspace-layout {position:fixed;inset:0;touch-action:none}
+.orbit-toggle,#hubMenu {position:fixed;inset:auto;right:max(20px,env(safe-area-inset-right));color:#f6f3ff;background:#0b0b1bd9;border:1px solid #ffffff30;backdrop-filter:blur(22px)}
+.orbit-toggle {top:max(20px,env(safe-area-inset-top));border-radius:30px;display:flex;align-items:center;gap:10px;padding:0 18px;height:44px;font-size:14px}
+.orbit-toggle span {width:15px;height:7px;border-block:1px solid currentColor}
+.orbit-toggle:hover,.workspace-layout:has(:popover-open) .orbit-toggle {color:#83ffe8;border-color:#83ffe877}
+#hubMenu {top:calc(max(20px,env(safe-area-inset-top)) + 54px);margin:0;border-radius:20px;padding:22px;width:min(342px,calc(100vw - 40px));max-height:calc(100dvh - 100px - env(safe-area-inset-top));overflow:auto;touch-action:pan-y}
+#hubMenu .header-actions {display:grid;grid-template-columns:1fr 1fr;margin:16px 0 0;gap:6px}
+#hubMenu .quiet {width:auto;margin:0;padding:8px;font-size:13px}
+#hubMenu .monitor-button span {display:inline}
+#hubMenu .monitor-button svg {display:none}
+#hubMenu .logout-button {grid-column:1/-1}
+#hubMenu .section-title {margin:0 0 9px}
+#hubMenu .projects-section {margin-top:20px}
+#hubMenu .services {display:block}
+#hubMenu h3 {font-size:21px}
+#hubMenu :is(.service,.project-card) {padding:12px 0}
 .stage {position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
 #sculpture {position:absolute;width:100%;height:100%}
 .tools-section,.projects-section {position:relative;min-width:0}
@@ -188,15 +202,7 @@ body:has(#dashboard:not([hidden])) {--bg:#07090e;--text:#f4f6fa;--accent:#a6dfff
 .stage .cover-glow {display:none}
 .stage .project-preview {border-radius:12px;border:1px solid #596376}
 .workspace-layout:has(.buglab-card:is(:hover,:focus-visible)) .project-cover {opacity:1;transform:translateY(-50%)}
-@media(max-width:760px){
- .workspace-layout {grid-template-columns:1fr;gap:18px;padding:36svh 0 4svh;min-height:calc(100svh - 70px)}
- .services {grid-template-columns:1fr;gap:0}
- .service,.project-card {padding:11px 0}
- .workspace-layout h3 {font-size:24px}
- .section-title {margin-bottom:8px}
- .top {flex-wrap:wrap;padding-block:10px}
- .header-actions {margin-left:auto}
- .stage .project-cover {top:28%}
- .stage .project-preview {height:min(25svh,220px)}
-}
+
+.stage .project-cover {top:50%;left:calc((100vw - 380px)/2 - 220px);width:440px}
+@media(max-width:900px){.stage .project-cover {display:none}}
 @media(prefers-reduced-motion:reduce){.workspace-layout * {transition:none!important}}

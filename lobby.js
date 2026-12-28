@@ -10,6 +10,8 @@ async function api(route,body){
   return data;
 }
 function show(page){
+  if(page!=='dashboard'&&$('hubMenu').matches(':popover-open'))$('hubMenu').hidePopover();
+  (page==='dashboard'?$('menuActions'):document.querySelector('.top')).append($('headerActions'));
   if(page!=='ssh')sshView?.disconnect();
   for(const id of ['loading','login','dashboard','ssh','connectionError'])$(id).hidden=id!==page;
   $('headerActions').hidden=!['dashboard','ssh'].includes(page);
@@ -138,21 +140,22 @@ function mountGalaxy(canvas){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
   const {sin,cos,abs,hypot,exp}=Math;
-  const palette=['#7992c9','#8bd1ff','#e2edff','#ffb476','#fff1d0'];
+  const palette=['#68f6e0','#858aff','#cf9bff','#ff91ad','#fff0c2'];
+  let spread=0,hold=0;
   let spin=0,momentum=0,tilt=.53;
   const pointer={x:0,y:0,inside:false,held:false,speed:0,last:0};
   let w,h,size,cx,cy,scale,frame,last=0,t=0,turn=0,hover=-1,particles=[];
-  const dust=Array.from({length:160},()=>[Math.random(),Math.random(),Math.random()*6]);
+  const dust=Array.from({length:510},()=>[Math.random(),Math.random(),Math.random()*6]);
   function build(){
-    const count=Math.max(1250,Math.min(5600,Math.round(scale*3800)));
+    const count=Math.max(3000,Math.min(10400,Math.round(scale*4550)));
     particles=Array.from({length:count},(_,i)=>{
       const r=.035+.965*Math.random()**1.24;
       const scatter=Math.random()+Math.random()+Math.random()-1.5;
       const angle=i%3*Math.PI*2/3+5.9*Math.log(1+r*2.5)+scatter*(.28+.42*r)+(Math.random()<.15?Math.random()*6:0);
-      const core=r<.2;
+      const core=r<.145;
       const chars=core?'*+o#@':r>.74?'...:+':'..:+x*o';
-      const color=core?(i%3?4:3):i%13===0?3:Math.floor(Math.random()*3);
-      return {r,angle,z:(Math.random()-.5)*(core?30:12),color,glyph:chars[Math.floor(Math.random()*chars.length)],
+      const color=core?(i%3?4:3):Math.max(0,Math.min(3,Math.floor(3.95-4*r+scatter*.86)));
+      return {r,angle,u:Math.random(),v:Math.random(),delay:Math.random(),z:(Math.random()-.5)*(core?30:12),color,glyph:chars[Math.floor(Math.random()*chars.length)],
         alpha:(.48+.52*Math.random())*(1-r**4),dx:0,dy:0,vx:0,vy:0};
     });
   }
@@ -166,7 +169,7 @@ function mountGalaxy(canvas){
     if(!still&&now-last<16){schedule();return}
     const dt=Math.min(.04,Math.max(0,(now-last)/1000));last=now;
     if(!still)t+=dt;
-    const mobile=w<=760,base=h*(mobile?.296:.398);
+    const mobile=w<=760,base=h*.5;
     const active=pointer.inside&&!still;
     const aim=hover<0?.5:(hover+.5)/links.length;
     const tx=w*(.5+(aim-.5)*.24)+(active?(pointer.x-w*.5)*.12:0);
@@ -174,26 +177,38 @@ function mountGalaxy(canvas){
     const ease=still?1:1-exp(-dt*5);
     cx+=(tx-cx)*ease;
     cy+=(ty-cy)*ease;
-    turn+=(-.22+(active?(pointer.x/w-.5)*.43:0)-turn)*ease;
-    tilt+=(.51+(active?(pointer.y/h-.4)*.32:0)-tilt)*ease;
+    turn+=((mobile?-1.12:-.32)+(active?(pointer.x/w-.5)*.43:0)-turn)*ease;
+    tilt+=((mobile?.57:.54)+(active?(pointer.y/h-.4)*.32:0)-tilt)*ease;
     if(!still){
       spin+=dt*(.14+momentum);
       momentum*=exp(-dt*1.7);
     }
-    ctx.fillStyle='#06080e';ctx.fillRect(0,0,w,h);
+    const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,scale*290);
+    glow.addColorStop(0,'#6a354b');glow.addColorStop(.16,'#311939');
+    glow.addColorStop(.48,'#100e29');glow.addColorStop(1,'#04050c');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
     ctx.fillStyle='#a6dfff';
     for(const [u,v,a] of dust){
       ctx.globalAlpha=.32+.23*sin(t+a);
-      ctx.fillText(a>5?'+':'.',(u*w+8*t+a*6)%w,v*h*.72+7*cos(t+a));
+      ctx.fillText(a>5?'+':'.',(u*w+8*t+a*6)%w,v*h+7*cos(t+a));
     }
     ctx.globalAlpha=1;
+    if(still){spread=hold=0;pointer.held=false}
+    else if(pointer.held){
+      hold=Math.min(3,hold+dt);
+      spread=Math.min(1,spread+dt*.39);
+    }else{
+      spread=Math.max(0,spread-dt/(2.6+hold*.65));
+    }
     const c=cos(turn),s=sin(turn);
     for(const p of particles){
       const angle=p.angle+spin+.16*sin(t*.55+p.r*5);
       const radius=scale*337*p.r;
       const x=radius*cos(angle),y=radius*sin(angle)*tilt+p.z*scale;
       ctx.globalAlpha=p.alpha;
-      const homeX=cx+x*c-y*s,homeY=cy+y*c+x*s;
+      const mix=spread**(1.1+p.delay*.85);
+      const homeX=(cx+x*c-y*s)*(1-mix)+mix*(p.u*w+18*sin(t+p.angle));
+      const homeY=(cy+y*c+x*s)*(1-mix)+mix*(p.v*h+18*cos(t+p.angle));
       if(still){p.dx=p.dy=p.vx=p.vy=0}
       else{
         const dx=homeX+p.dx-pointer.x,dy=homeY+p.dy-pointer.y;
@@ -204,7 +219,7 @@ function mountGalaxy(canvas){
           p.vx+=(dx*98-dy*swirl)*force;
           p.vy+=(dy*98+dx*swirl)*force;
         }
-        p.vx-=(p.dx*34+p.vx*8)*dt;p.vy-=(p.dy*34+p.vy*8)*dt;
+        p.vx-=(p.dx*10+p.vx*5.4)*dt;p.vy-=(p.dy*10+p.vy*5.4)*dt;
         p.dx+=p.vx*dt;p.dy+=p.vy*dt;
       }
       ctx.fillStyle=palette[p.color];
@@ -220,9 +235,9 @@ function mountGalaxy(canvas){
     if(!w||!h)return;
     const ratio=Math.min(devicePixelRatio,2);
     canvas.width=w*ratio;canvas.height=h*ratio;
-    scale=Math.min(w/710,h/(w<=760?1100:700));
+    scale=w<=760?Math.min(w/407,h/575):Math.min(w/543,h/344);
     size=Math.max(7,Math.min(12,scale*8));
-    cx=w*.5;cy=h*(w<=760?.296:.398);
+    cx=w*.5;cy=h*.5;turn=w<=760?-1.12:-.32;
     build();
     ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.font=size+'px Consolas, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -230,6 +245,7 @@ function mountGalaxy(canvas){
   }).observe(canvas);
   function move(e){
     if(!w||!h||reduced.matches)return;
+    if(e.target.closest("#hubMenu,.orbit-toggle")){pointer.inside=false;return}
     const now=performance.now();
     const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
     const distance=hypot(dx,dy);
@@ -244,10 +260,10 @@ function mountGalaxy(canvas){
   }
   window.addEventListener('pointermove',move);
   window.addEventListener('pointerdown',e=>{
-    if(e.button!==0||e.target.closest('a,button')||!w||!h||reduced.matches)return;
-    move(e);pointer.held=true;
+    if(e.button!==0||e.target.closest('a,button,#hubMenu')||$('hubMenu').matches(':popover-open')||!w||!h||reduced.matches)return;
+    move(e);pointer.held=true;hold=0;
     for(const p of particles){
-      const a=Math.random()*Math.PI*2,force=250+Math.random()*780;
+      const a=Math.random()*Math.PI*2,force=210+Math.random()*760;
       p.vx+=cos(a)*force;p.vy+=sin(a)*force;
     }
   });

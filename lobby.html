@@ -71,6 +71,8 @@
                   </div>
                 </div>
                 </div>
+          <button class="orbit-toggle" popovertarget="hubMenu" type="button"><span aria-hidden="true"></span>Men&uuml;</button>
+          <nav id="hubMenu" popover aria-label="Hub">
           <section class="tools-section" aria-labelledby="tools-title">
             <h2 class="section-title" id="tools-title">Dienste</h2>
             <div class="services">
@@ -106,8 +108,10 @@
               </a>
             </div>
           </section>
+          <div id="menuActions"></div>
+          <p id="dashboardError" role="alert" class="error" hidden></p>
+          </nav>
         </div>
-        <p id="dashboardError" role="alert" class="error" hidden></p>
       </section>
       <section id="ssh" class="ssh-view" hidden>
         <button class="quiet back" type="button" id="backToHub">← Workspace</button>
