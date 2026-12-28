@@ -130,82 +130,88 @@ function mountArtwork(canvas){
 }
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
 
-// Shared particle surface. Each destination uses the same two coordinates,
-// so points travel continuously even when the user changes direction.
-function mountSculpture(canvas){
+
+// Each link pulls the horizon towards a different point in the landscape.
+function mountHorizon(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const {sin,cos,PI}=Math, tau=2*PI;
-  const count=matchMedia('(pointer: coarse)').matches?6200:14500;
-  const shapes=Array.from({length:5},()=>new Float32Array(count*3));
-  for(let i=0;i<count;i++){
-    const u=tau*i/count,v=tau*((i*.61803398875)%1);
-    const r=.61+.2*cos(v)+.115*sin(3*u+v);
-    shapes[0].set([r*cos(u),r*sin(u),.32*sin(3*u)+.21*sin(v)],3*i);
-    const knot=.49+.19*cos(3*u)+.125*cos(v);
-    shapes[1].set([knot*cos(2*u),knot*sin(2*u),.28*sin(3*u)+.13*sin(v)],3*i);
-    const layer=Math.floor(i/count*9);
-    const side=.53/Math.max(Math.abs(cos(v)),Math.abs(sin(v)))*Math.sqrt((i*.754877666)%1);
-    shapes[2].set([side*cos(v),(layer-4)*.15,side*sin(v)],3*i);
-    const x=1.56*i/count-.78;
-    shapes[3].set([x,.35*sin(7*x+PI*(i%2))+.14*cos(v),.35*cos(7*x+PI*(i%2))+.14*sin(v)],3*i);
-    shapes[4].set([.86*cos(u)*sin(v),.86*sin(u)*sin(v),.86*cos(v)],3*i);
-  }
-  const points=shapes[0].slice();
-  let target=0,w=0,h=0,frame=0,last=0,time=0,dx=0,dy=0,px=0,py=0;
-  function request(){
-    if(w&&h&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
+  const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
+  let w,h,frame,last=0,t=0,x=.5,y=.4,mx=.5,my=.4,focus=.5,energy=0;
+  let active=-1,sky;
+  function schedule(){
+    if(!frame&&w&&h&&!document.hidden)frame=requestAnimationFrame(draw);
   }
   function draw(now){
     frame=0;
     if(!w||!h||document.hidden)return;
     const still=reduced.matches;
-    if(!still&&now-last<30){request();return}
+    if(!still&&now-last<32){schedule();return}
     const dt=Math.min(60,now-last);last=now;
-    if(!still)time+=dt*.00024;
-    const ease=still?1:1-Math.exp(-dt/155);
-    dx+=(px-dx)*ease;dy+=(py-dy)*ease;
-    const a=.52+dy*.68+.14*sin(time),b=-.38+dx*.85+.32*sin(time*.76);
-    const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);
-    const scale=Math.min(w,h)*.5;
-    ctx.clearRect(0,0,w,h);
-    ctx.globalCompositeOperation='lighter';
-    const goal=shapes[target];
-    for(let j=0;j<points.length;j+=3){
-      for(let k=j;k<j+3;k++)points[k]+=(goal[k]-points[k])*ease;
-      const x=points[j]*cb+points[j+2]*sb,z=points[j+2]*cb-points[j]*sb;
-      const y=points[j+1]*ca-z*sa,depth=points[j+1]*sa+z*ca;
-      const size=(1.24+depth*.72)*Math.min(1.2,scale/195);
-      const zoom=scale*(1+depth*.12);
-      ctx.fillStyle=depth>.32?'#ffe8d2':depth>-.12?'#ff8352':'#e54c26';
-      ctx.globalAlpha=.48+depth*.37;
-      ctx.fillRect(w/2+x*zoom,h/2+y*zoom,size,size);
+    const ease=still?1:1-Math.exp(-dt/230);
+    if(!still)t+=dt*.00034;
+    x+=(mx-x)*ease;y+=(my-y)*ease;
+    focus+=((active<0?.5:(active+.5)/4)-focus)*ease;
+    energy+=((active<0?0:1)-energy)*ease;
+    const mobile=w<=760,unit=Math.min(w,h),level=mobile?.29:.37;
+    const cx=w*(.5+(x-.5)*.08+(focus-.5)*.48);
+    const cy=h*level+unit*((y-.4)*.055+.012*Math.sin(t));
+    const r=unit*(mobile?.21:.155)*(1+energy*.13);
+    ctx.fillStyle='#06080e';ctx.fillRect(0,0,w,h);
+    const halo=ctx.createRadialGradient(cx,cy,r*.93,cx,cy,r*3.5);
+    for(const [at,color] of [[0,'#fff9eb'],[.04,'#a3d9ff'],[.12,'#507fc6'],[.33,'#223d75'],[1,'#06080e00']])halo.addColorStop(at,color);
+    ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#d5eaff';
+    for(const [u,v,a] of sky){
+      ctx.globalAlpha=a;ctx.fillRect(u*w+(x-.5)*a*22,v*h,1.2,1.2);
     }
-    if(!still)request();
+    ctx.globalAlpha=1;
+    const disc=ctx.createLinearGradient(cx,cy-r,cx,cy+r);
+    disc.addColorStop(0,'#06080e');disc.addColorStop(.64,'#101932');disc.addColorStop(1,'#44669b');
+    ctx.fillStyle=disc;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#edfaff';ctx.lineWidth=1.3;ctx.stroke();
+    const rows=mobile?48:78;
+    for(let i=0;i<rows;i++){
+      const q=i/rows;
+      ctx.beginPath();
+      for(let j=0;j<=240;j++){
+        const u=j/240,d=u-focus;
+        const wave=.061*Math.sin(8*u+q*4+t*.68)+.034*Math.cos(13*u-q*5-t*.44)+.017*Math.sin(21*u+q*3+t);
+        const crest=energy*.13*Math.exp(-d*d*32)*Math.cos(8*q-t);
+        const ripple=.047*Math.exp(-45*(u-x)**2)*Math.sin(9*q+y*7);
+        const z=(level+(mobile?.085:.11)+q*.32)*h+unit*(wave+ripple-crest+.08*Math.cos(5*(u-.5)+q*3));
+        ctx.lineTo(u*w,z);
+      }
+      ctx.strokeStyle='rgba(161,206,255,'+(.12+.47*(1-q)**3)+')';
+      ctx.lineWidth=.85;ctx.stroke();
+      ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fillStyle='#0a1120';ctx.fill();
+    }
+    const shade=ctx.createLinearGradient(0,h*(mobile?.35:.55),0,h*(mobile?.62:.84));
+    shade.addColorStop(0,'#06080e00');shade.addColorStop(1,'#06080e');
+    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+    if(!still)schedule();
   }
+  sky=Array.from({length:380},()=>[Math.random(),Math.random()*.68,Math.random()*.65]);
   new ResizeObserver(()=>{
     w=canvas.clientWidth;h=canvas.clientHeight;
     const ratio=Math.min(devicePixelRatio,2);
     canvas.width=w*ratio;canvas.height=h*ratio;
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    cancelAnimationFrame(frame);last=0;draw(Math.max(31,performance.now()));
+    cancelAnimationFrame(frame);last=0;draw(Math.max(32,performance.now()));
   }).observe(canvas);
-  const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
   function select(){
-    const hover=links.find(el=>el.matches(':hover'));
-    target=links.indexOf(hover||document.activeElement)+1;
-    request();
+    active=links.findIndex(link=>link.matches(':hover,:focus-visible'));
+    schedule();
   }
   for(const link of links){
-    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,select);
+    for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,()=>queueMicrotask(select));
   }
-  canvas.addEventListener('pointermove',e=>{
-    if(reduced.matches)return;
-    px=e.offsetX/w-.5;py=e.offsetY/h-.5;
+  window.addEventListener('pointermove',e=>{
+    if(reduced.matches||!w||!h)return;
+    mx=e.clientX/w;my=e.clientY/h;
   });
-  canvas.addEventListener('pointerleave',()=>{px=py=0});
-  reduced.addEventListener('change',request);
-  document.addEventListener('visibilitychange',request);
+  document.addEventListener('pointerleave',()=>{mx=.5;my=.4});
+  reduced.addEventListener('change',schedule);
+  document.addEventListener('visibilitychange',schedule);
 }
-mountSculpture($('sculpture'));
+mountHorizon($('sculpture'));
