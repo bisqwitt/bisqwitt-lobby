@@ -49,3 +49,83 @@ $('openSsh').addEventListener('click',async()=>{
 $('backToHub').addEventListener('click',()=>show('dashboard'));
 $('retry').addEventListener('click',start);
 start();
+/* A woven torus-knot sculpture: local, original and independent of network assets. */
+function mountArtwork(canvas){
+  const context=canvas.getContext('2d');
+  if(!context)return;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const surface=canvas.parentElement;
+  const hero=surface.classList.contains('hero-art');
+  let width=0,height=0,ratio=1,frame=0,currentX=0,currentY=0,targetX=0,targetY=0;
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const normalize=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
+  const center=t=>[(2+.71*Math.cos(3*t))*Math.cos(2*t),(2+.71*Math.cos(3*t))*Math.sin(2*t),.87*Math.sin(3*t)];
+  const samples=Array.from({length:241},(_,i)=>{
+    const t=i*Math.PI*2/240,c=center(t),before=center(t-.001),after=center(t+.001);
+    const tangent=normalize(after.map((v,j)=>v-before[j])),normal=normalize(cross(tangent,[0,0,1]));
+    return {t,c,normal,binormal:cross(tangent,normal)};
+  });
+  function paint(){
+    if(!width||!height)return;
+    const ctx=context;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,width,height);
+    const rotation=.59+currentY*.32,spin=-.32+currentX*.46;
+    const ca=Math.cos(rotation),sa=Math.sin(rotation),cb=Math.cos(spin),sb=Math.sin(spin);
+    const stretch=hero?1.38:1;
+    const scale=Math.min(width/(hero?8.8:7.4),height/6.6);
+    const cx=width*(hero?.57:.5),cy=height*.51;
+    const project=(x,y,z)=>{
+      const rx=x*cb-y*sb,ry=x*sb+y*cb;
+      const py=ry*ca-z*sa,pz=ry*sa+z*ca;
+      const perspective=1+pz*.055;
+      return [cx+rx*scale*stretch*perspective,cy+py*scale*perspective];
+    };
+    ctx.strokeStyle='#c5d1b50b';ctx.lineWidth=.6;
+    const ring=Math.min(width,height)*.42;
+    ctx.beginPath();ctx.ellipse(cx,cy,ring*stretch,ring*.88,0,0,Math.PI*2);ctx.stroke();
+    const gradient=ctx.createLinearGradient(cx-scale*3.1*stretch,cy-scale*2.4,cx+scale*3.1*stretch,cy+scale*2.4);
+    gradient.addColorStop(0,'#7b9273');gradient.addColorStop(.37,'#d8dfc8');gradient.addColorStop(.63,'#f3f3e5');gradient.addColorStop(1,'#798b70');
+    ctx.strokeStyle=gradient;ctx.lineWidth=hero?.75:.9;
+    for(let strand=0;strand<42;strand++){
+      const angle=strand*Math.PI*2/42;
+      ctx.globalAlpha=.34+.28*(.5+.5*Math.sin(angle));
+      ctx.beginPath();
+      for(let i=0;i<samples.length;i++){
+        const {t,c,normal,binormal}=samples[i];
+        const twist=angle+1.0*t,w=.43+.075*Math.sin(4*t+angle);
+        const a=Math.cos(twist)*w,b=Math.sin(twist)*w;
+        const [x,y]=project(c[0]+normal[0]*a+binormal[0]*b,c[1]+normal[1]*a+binormal[1]*b,c[2]+normal[2]*a+binormal[2]*b);
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
+  function animate(){
+    frame=0;
+    if(reduced.matches){currentX=currentY=targetX=targetY=0;paint();return}
+    currentX+=(targetX-currentX)*.13;currentY+=(targetY-currentY)*.13;
+    paint();
+    if(Math.abs(targetX-currentX)+Math.abs(targetY-currentY)>.002)frame=requestAnimationFrame(animate);
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(animate)}
+  function resize(){
+    const rect=canvas.getBoundingClientRect();
+    width=rect.width;height=rect.height;
+    if(!width||!height)return;
+    ratio=Math.min(devicePixelRatio||1,2);
+    canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);paint();
+  }
+  new ResizeObserver(resize).observe(canvas);
+  surface.addEventListener('pointermove',event=>{
+    if(reduced.matches||event.pointerType==='touch')return;
+    const bounds=surface.getBoundingClientRect();
+    targetX=(event.clientX-bounds.left)/bounds.width-.5;
+    targetY=(event.clientY-bounds.top)/bounds.height-.5;schedule();
+  });
+  surface.addEventListener('pointerleave',()=>{targetX=targetY=0;schedule()});
+  reduced.addEventListener('change',schedule);
+  resize();
+}
+document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
