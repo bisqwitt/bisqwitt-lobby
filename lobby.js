@@ -131,13 +131,15 @@ function mountArtwork(canvas){
 document.querySelectorAll('[data-artwork]').forEach(mountArtwork);
 
 
-function mountStars(canvas){
+// A moonlit valley drawn entirely with fixed-width characters.
+function mountValley(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const links=[...document.querySelectorAll('#dashboard .service,#dashboard .project-card')];
-  let w,h,frame,last=0,t=0,x=0,y=0,mx=0,my=0,stars=[],shade;
-  const light=links.map(()=>0);
+  const {sin,cos,abs,exp}=Math;
+  const ramp=' .:;!+*oO8#@';
+  let w,h,frame,last=0,t=0,x=.5,y=.4,mx=.5,my=.4,focus=.5,step,row;
   function schedule(){
     if(!frame&&w&&h&&!document.hidden)frame=requestAnimationFrame(draw);
   }
@@ -145,31 +147,66 @@ function mountStars(canvas){
     frame=0;
     if(!w||!h||document.hidden)return;
     const still=reduced.matches;
-    if(!still&&now-last<40){schedule();return}
-    const dt=Math.min(80,now-last);last=now;
+    if(!still&&now-last<60){schedule();return}
+    const dt=Math.min(90,now-last);last=now;
+    const ease=still?1:1-Math.exp(-dt/320);
     if(!still)t+=dt*.001;
-    const ease=still?1:1-Math.exp(-dt/310);
-    x+=((still?0:mx)-x)*ease;
-    y+=((still?0:my)-y)*ease;
+    x+=((still?.5:mx)-x)*ease;y+=((still?.4:my)-y)*ease;
     const active=links.findIndex(link=>link.matches(':hover,:focus-visible'));
-    for(let i=0;i<links.length;i++)light[i]+=((i===active?1:0)-light[i])*ease;
-    ctx.globalAlpha=1;
-    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
-    for(const star of stars){
-      const {u,v,z,phase,r,color}=star;
-      const glow=light[star.group]||0;
-      const sx=u*w+x*z*40,sy=v*h+y*z*30;
-      ctx.fillStyle=color;
-      ctx.globalAlpha=Math.min(1,.17+.65*z+.12*Math.sin(t*(.45+z)+phase)+glow*.42);
-      const radius=r*(1+.5*glow);
-      ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.fill();
-      if(z>.94){
-        ctx.globalAlpha*=.12;
-        ctx.beginPath();ctx.arc(sx,sy,radius*2.6,0,Math.PI*2);ctx.fill();
-        ctx.globalAlpha*=.4;
-        ctx.beginPath();ctx.arc(sx,sy,radius*5,0,Math.PI*2);ctx.fill();
+    focus+=((active<0?.5:(active+.5)/links.length)-focus)*ease;
+    const mobile=w<=760;
+    const horizon=h*(mobile?.398:.562);
+    const radius=Math.min(w*.145,h*(mobile?.092:.13));
+    const moonX=w*(.5+(x-.5)*.1+(focus-.5)*.39);
+    const moonY=h*(mobile?.272:.366)+(y-.4)*radius*.23;
+    ctx.fillStyle='#06080e';ctx.fillRect(0,0,w,h);
+    for(let i=0;i*step<w;i++){
+      const px=(i+.5)*step,u=px/w,dx=(px-moonX)/radius;
+      const ridges=[];
+      for(let k=0;k<3;k++){
+        const a=u+(x-.5)*.025*(k+1)+k*1.8+.005*sin(t*.28+k);
+        const noise=.039*sin(14*a)+.021*cos(31*a)+.009*sin(81*a)+.004*cos(181*a);
+        ridges.push(horizon-h*(mobile?.6:1)*(.035+.32*abs(u-.5)+noise-.046*k));
+      }
+      for(let j=0;j*row<horizon+h*.21;j++){
+        const py=(j+.5)*row,v=py/h,dy=(py-moonY)/radius;
+        const hash=(Math.imul(i,374761393)+Math.imul(j,668265263))|0;
+        const grain=(Math.imul(hash^(hash>>>13),1274126177)>>>0)/4294967296;
+        let intensity=0,color='#9ecbff',symbol='';
+        if(py<horizon){
+          const d=Math.sqrt(dx*dx+dy*dy);
+          if(d<1){
+            intensity=.86+.09*sin(dx*7+sin(dy*6+t*.22))+.11*grain;
+            color='#fff0d2';
+          }else if(d<1.65){
+            intensity=.32*exp(-4*(d-1))+.065*grain;
+            color='#f4dab2';
+          }else if(grain>.987){
+            symbol=grain>.998?'+':'.';
+            intensity=.48+.22*sin(t+i);
+          }
+          for(let k=0;k<3;k++){
+            const depth=(py-ridges[k])/h;
+            if(depth<0)continue;
+            symbol='';
+            color=['#aecfff','#7ea7dc','#6284ae'][k];
+            intensity=(.79-k*.13)*exp(-depth*17)*(.63+.37*grain)+.055;
+          }
+        }else{
+          const depth=(py-horizon)/h;
+          const ripple=sin(i*.46+j*7+t*1.5)+.55*cos(i*.21-j*4+t);
+          const shine=exp(-abs(dx+ripple*.24)*(2.1+depth*6));
+          intensity=(.16+.12*ripple+.78*shine+.15*grain)*Math.max(0,1-depth/(mobile?.125:.207));
+          color=shine>.35?'#ffe6c2':'#94b9e9';
+          symbol='  ..--~=+*#'[Math.min(10,Math.max(0,Math.floor(intensity*11)))];
+        }
+        if(intensity<.08)continue;
+        ctx.globalAlpha=Math.min(1,intensity*1.5)*Math.min(1,Math.max(0,(v-.08)*14));
+        ctx.fillStyle=color;
+        ctx.fillText(symbol||ramp[Math.min(ramp.length-1,Math.floor(intensity*ramp.length))],px,py);
       }
     }
+    ctx.globalAlpha=1;
     if(!still)schedule();
   }
   new ResizeObserver(()=>{
@@ -179,27 +216,19 @@ function mountStars(canvas){
     const ratio=Math.min(devicePixelRatio,2);
     canvas.width=w*ratio;canvas.height=h*ratio;
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    shade=ctx.createLinearGradient(0,0,0,h);
-    shade.addColorStop(0,'#06080e');shade.addColorStop(.42,'#0b1121');shade.addColorStop(1,'#06080e');
-    let seed=719;
-    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-    stars=Array.from({length:Math.min(2400,Math.ceil(w*h/970))},()=>{
-      const u=random()*1.12-.06,v=random(),z=random()**2;
-      const fade=Math.min(1,v*9,Math.max(.13,((w<=760?.65:.9)-v)*4));
-      return {u,v,z:z*fade,phase:random()*Math.PI*2,r:(.45+z*.96)*Math.sqrt(fade),
-        group:Math.floor(u*links.length),color:random()<.35?'#afd5ff':'#f4f7ff'};
-    });
-    last=0;draw(Math.max(40,performance.now()));
+    row=Math.max(9,Math.min(16,w/100));step=row*.62;
+    ctx.font=row+'px Consolas, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    last=0;draw(Math.max(60,performance.now()));
   }).observe(canvas);
   for(const link of links){
     for(const event of ['pointerenter','pointerleave','focus','blur'])link.addEventListener(event,schedule);
   }
   window.addEventListener('pointermove',e=>{
     if(reduced.matches||!w||!h)return;
-    mx=e.clientX/w-.5;my=e.clientY/h-.5;
+    mx=e.clientX/w;my=e.clientY/h;
   });
-  document.addEventListener('pointerleave',()=>{mx=my=0});
+  document.addEventListener('pointerleave',()=>{mx=.5;my=.4});
   reduced.addEventListener('change',schedule);
   document.addEventListener('visibilitychange',schedule);
 }
-mountStars($('sculpture'));
+mountValley($('sculpture'));
