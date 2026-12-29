@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const gateway='ssh.railway.com';
-const labels={lobby:'Bisqwitt Hub',codex:'Codex Hub',sandbox:'Codex-Sandbox',buglab:'Buglab',storage:'Storage'};
+const labels={lobby:'Bisqwitt Hub',codex:'Codex Hub',sandbox:'Codex-Sandbox',buglab:'Buglab',storage:'Storage',git:'Bisqwitt Git'};
 const idleMs=10*60*1000;
 const lifetimeMs=30*60*1000;
 const maxPending=1024*1024;
@@ -15,7 +15,7 @@ export function sshSettings(env){
   const hostKeys=(env.BISQWITT_SSH_HOST_KEYS||'').split(/[\s,]+/).filter(Boolean);
   if(!/^-----BEGIN OPENSSH PRIVATE KEY-----\r?\n/.test(privateKey)||!hostKeys.length||hostKeys.some(key=>!/^SHA256:[A-Za-z0-9+/]{43}$/.test(key)))
     throw Error('SSH: separater OpenSSH-Schluessel und erlaubte SHA256-Host-Fingerprints erforderlich.');
-  const targets={lobby:'bisqwitt.dev',codex:'codex-hub.bisqwitt.dev',buglab:'buglab.bisqwitt.dev',storage:'storage.bisqwitt.dev'};
+  const targets={lobby:'bisqwitt.dev',codex:'codex-hub.bisqwitt.dev',buglab:'buglab.bisqwitt.dev',storage:'storage.bisqwitt.dev',git:'git.bisqwitt.dev'};
   const environment=env.RAILWAY_ENVIRONMENT_ID;
   const sandbox=env.BISQWITT_SSH_SANDBOX_ID;
   if(uuid.test(environment||'')&&uuid.test(sandbox||''))targets.sandbox=`sbx:${environment}:${sandbox}`;

@@ -12,6 +12,7 @@ test('SSH config is explicit and targets cannot be chosen by browser host or use
   assert.equal(settings.targets.codex,'codex-hub.bisqwitt.dev');
   assert.equal(settings.targets.buglab,'buglab.bisqwitt.dev');
   assert.equal(settings.targets.storage,'storage.bisqwitt.dev');
+  assert.equal(settings.targets.git,'git.bisqwitt.dev');
   assert.equal(Object.hasOwn(settings.targets,'monitoring'),false);
   assert.match(settings.targets.sandbox,/^sbx:[a-f0-9-]+:[a-f0-9-]+$/);
   assert.equal(Object.hasOwn(settings.targets,'constructor'),false);
@@ -41,9 +42,9 @@ test('interactive SSH PTY verifies host, relays bytes and size, and closes on re
   }
   const terminal=createTerminals({settings,WebSocketServer:WSS,Client});
   assert.equal(terminal.accept(null,null,null,{parent:'p',target:'constructor',validSession:()=>true}),false);
-  assert.equal(terminal.accept(null,null,null,{parent:'p',target:'codex',validSession:()=>true}),true);
+  assert.equal(terminal.accept(null,null,null,{parent:'p',target:'git',validSession:()=>true}),true);
   assert.equal(terminal.accept(null,null,null,{parent:'p',target:'lobby',validSession:()=>true}),false);
-  assert.equal(client.options.host,'ssh.railway.com');assert.equal(client.options.username,'codex-hub.bisqwitt.dev');
+  assert.equal(client.options.host,'ssh.railway.com');assert.equal(client.options.username,'git.bisqwitt.dev');
   assert.equal(client.options.hostVerifier(key),true);assert.equal(client.options.hostVerifier(Buffer.from('other')),false);
   client.emit('ready');assert.equal(client.shellOptions.term,'xterm-256color');
   ws.emit('message',Buffer.from(JSON.stringify({type:'resize',cols:100,rows:40})),false);assert.deepEqual(client.channel.size,[40,100,0,0]);
