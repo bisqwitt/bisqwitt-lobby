@@ -126,7 +126,7 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
         const parent=grant?.audience===audience?grant.parent:null;
         if(url.pathname==='/sso/revoke'){revoke(parent);return reply({ok:true})}
         if(parent&&body.visit&&typeof body.visit==='object')record(parent,audience,body.visit);
-        return reply({authenticated:!!parent});
+        return reply({authenticated:!!parent,...(body.includeOwner===true?{owner:!!(parent&&central.get(parent)?.owner)}:{})});
       }
       if(post)check(req.headers.origin===origin,'Ungültige Herkunft.',403);
       if(!post&&url.pathname==='/analytics'){

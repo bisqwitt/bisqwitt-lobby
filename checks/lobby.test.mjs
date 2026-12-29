@@ -155,11 +155,13 @@ test('server-to-server single-use exchange, expiry, revocation and separate secr
   const {grant}=res.data;
   assert.equal((await call('/sso/exchange',{code,verifier},service)).status,403);
   assert.deepEqual((await call('/sso/session',{grant},service)).data,{authenticated:true});
+  assert.deepEqual((await call('/sso/session',{grant,includeOwner:true},service)).data,{authenticated:true,owner:true});
   assert.equal((await call('/sso/session',{grant})).status,401);
   const expired=await ticket();advance(61000);
   assert.equal((await call('/sso/exchange',{code:expired,verifier},service)).status,403);
   await call('/sso/revoke',{grant},service);
   assert.deepEqual((await call('/sso/session',{grant},service)).data,{authenticated:false});
+  assert.deepEqual((await call('/sso/session',{grant,includeOwner:true},service)).data,{authenticated:false,owner:false});
   assert.deepEqual((await call('/session')).data,{authenticated:false});
   await call('/login',{code:passcode});
   const second=(await call('/sso/exchange',{code:await ticket(),verifier},service)).data.grant;
