@@ -107,11 +107,22 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
       check(url.origin===origin,'Ungültiger Pfad.',400);
       prune();
       // Server-to-server only, with a separate client credential (never sent to browsers).
-      if(post&&['/sso/exchange','/sso/session','/sso/revoke'].includes(url.pathname)){
+      if(post&&['/sso/exchange','/sso/session','/sso/revoke','/sso/login'].includes(url.pathname)){
         const auth=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
         const audience=auth?[...services].find(([,v])=>equal(v.secret,auth))?.[0]:null;
         check(audience,'Nicht autorisiert.',401);
         const body=await read(req);
+        if(url.pathname==='/sso/login'){
+          // Only Buglab may verify central access codes for direct service login.
+          check(audience==='buglab','Nicht autorisiert.',403);
+          limit('login',12);
+          const access=typeof body.code==='string'&&body.code.length<=256&&codes.find(c=>equal(body.code.trim(),c.code));
+          check(access&&(access.owner||access.services.includes(audience)),'Zugangscode ungültig oder Dienst nicht freigegeben.',401);
+          const parent=digest(fresh()),expiresAt=clock()+sessionAge*1000;
+          central.set(parent,{expiry:expiresAt,codeId:access.id,type:access.type,owner:access.owner,services:access.services,visitorSession:newVisitorSession()});
+          const grant=fresh();grants.set(digest(grant),{parent,audience});
+          return reply({grant,expiresAt});
+        }
         if(url.pathname==='/sso/exchange'){
           limit('exchange',120);
           check(valid(body.code)&&valid(body.verifier),'Ungültiges Ticket.',403);

@@ -10,9 +10,9 @@ const clientSecret='c'.repeat(64);
 const origin='https://'+publicHost;
 const hash=value=>createHash('sha256').update(value).digest('hex');
 
-export async function setup(t,terminal=null,monitoringSecret=null){
+export async function setup(t,terminal=null,monitoringSecret=null,options={}){
   let time=Date.now();
-  const server=createLobby({passcode,clientSecret,clock:()=>time,terminal,monitoringSecret});
+  const server=createLobby({passcode,clientSecret,clock:()=>time,terminal,monitoringSecret,...options});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(async()=>{server.close();await once(server,'close')});
   let cookie='';
@@ -180,4 +180,26 @@ test('sync overview is owner-only and proxies with storage secret',async t=>{
   assert.equal((await call('/sync')).status,303);assert.equal((await call('/sync/data')).status,403);
   await call('/login',{code:'guest private password 123'});assert.equal((await call('/sync')).status,403);assert.equal((await call('/sync/data')).status,403);assert.equal(calls,0);
   await call('/logout',{});await call('/login',{code:passcode});assert.equal((await call('/sync')).status,200);assert.equal((await call('/sync/data')).status,200);assert.equal(calls,1);
+});
+
+
+test('direct Buglab login verifies central codes and service permissions without issuing a lobby cookie',async t=>{
+ const buglabSecret='e'.repeat(64),allowedCode='Buglab guest password 123!',deniedCode='Other guest password 456!';
+ const {call,advance}=await setup(t,null,null,{buglabSecret,additionalCodes:[{id:'buglab-guest',type:'guest',code:allowedCode,services:['buglab']},{id:'other-guest',type:'guest',code:deniedCode,services:[]}]});
+ const buglab={authorization:'Bearer '+buglabSecret,origin:''};
+ assert.equal((await call('/sso/login',{code:passcode})).status,401);
+ assert.equal((await call('/sso/login',{code:passcode},service)).status,403);
+ assert.equal((await call('/sso/login',{code:deniedCode},buglab)).status,401);
+ assert.equal((await call('/sso/login',{code:'wrong'},buglab)).status,401);
+ const granted=await call('/sso/login',{code:allowedCode},buglab);assert.equal(granted.status,200);
+ const {grant}=granted.data;
+ assert.equal((await call('/sso/session',{grant},buglab)).data.authenticated,true);
+ assert.equal((await call('/sso/session',{grant},service)).data.authenticated,false);
+ const owner=await call('/sso/login',{code:passcode},buglab);assert.equal(owner.status,200);
+ assert.equal((await call('/sso/session',{grant:owner.data.grant,includeOwner:true},buglab)).data.owner,true);
+ assert.equal((await call('/sso/revoke',{grant},buglab)).status,200);
+ assert.equal((await call('/sso/session',{grant},buglab)).data.authenticated,false);
+ for(let i=0;i<12;i++)await call('/sso/login',{code:'wrong'},buglab);
+ assert.equal((await call('/sso/login',{code:allowedCode},buglab)).status,429);
+ advance(60001);assert.equal((await call('/sso/login',{code:allowedCode},buglab)).status,200);
 });
