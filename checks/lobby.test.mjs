@@ -168,3 +168,16 @@ test('server-to-server single-use exchange, expiry, revocation and separate secr
   await call('/logout',{});
   assert.deepEqual((await call('/sso/session',{grant:second},service)).data,{authenticated:false});
 });
+
+
+test('sync overview is owner-only and proxies with storage secret',async t=>{
+  const storageSecret='d'.repeat(64);let calls=0;
+  const server=createLobby({passcode,clientSecret,storageSecret,additionalCodes:[{id:'guest',type:'guest',code:'guest private password 123',services:['storage']}],syncFetch:async(url,options)=>{
+    calls++;assert.equal(url,'https://storage.bisqwitt.dev/internal/mise/overview');assert.equal(options.headers.Authorization,'Bearer '+storageSecret);assert.equal(options.redirect,'error');
+    return new Response(JSON.stringify({enabled:true,devices:[],events:[],snapshot:null}));
+  }});server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(resolve=>server.close(resolve)));
+  let cookie='';const call=(route,body)=>new Promise((resolve,reject)=>{const req=request({hostname:'127.0.0.1',port:server.address().port,path:route,method:body?'POST':'GET',headers:{host:publicHost,origin,'x-forwarded-proto':'https','content-type':'application/json',cookie}},async res=>{if(res.headers['set-cookie'])cookie=res.headers['set-cookie'][0].split(';')[0];let text='';for await(const chunk of res)text+=chunk;resolve({status:res.statusCode,text})});req.on('error',reject);req.end(body?JSON.stringify(body):undefined)});
+  assert.equal((await call('/sync')).status,303);assert.equal((await call('/sync/data')).status,403);
+  await call('/login',{code:'guest private password 123'});assert.equal((await call('/sync')).status,403);assert.equal((await call('/sync/data')).status,403);assert.equal(calls,0);
+  await call('/logout',{});await call('/login',{code:passcode});assert.equal((await call('/sync')).status,200);assert.equal((await call('/sync/data')).status,200);assert.equal(calls,1);
+});

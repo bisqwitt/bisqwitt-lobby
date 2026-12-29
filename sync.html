@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sync-API · Bisqwitt Hub</title><link rel="stylesheet" href="/lobby.css"><link rel="stylesheet" href="/sync.css"></head>
+<body><div class="shell"><header class="top"><a class="identity" href="/">bisqwitt<span class="domain">.dev</span></a><a class="quiet" href="/">Workspace</a></header>
+<main class="sync-main"><a class="back" href="/">← Workspace</a><div class="ssh-heading"><div><h1>Sync<em>-API</em></h1><p>Synchronisation deiner Apps und Geräte</p></div><button class="quiet" id="refresh">Aktualisieren</button></div>
+<p id="message" role="status">Wird geladen …</p><div id="content" hidden>
+<section class="sync-app"><div><span class="sync-sub">App</span><h2>Mise</h2><p>Rezepte · Storage</p><code>storage.bisqwitt.dev/api/mise/sync</code></div><span id="api-status" class="sync-state"></span></section>
+<div class="sync-metrics"><div><span>Erfasste Geräte</span><strong id="device-count">–</strong></div><div><span>Letzter Upload</span><strong id="last-upload">–</strong></div><div><span>Kochbuchgrösse</span><strong id="snapshot-size">–</strong></div><div><span>Letzte Aktivität</span><strong id="last-activity">–</strong></div></div>
+<section class="sync-section"><h2>Geräte</h2><p class="sync-sub">Geräte werden beim nächsten Sync mit einer aktualisierten App erkannt. Keine Live-Verbindungen.</p><div class="sync-table"><table><thead><tr><th>Gerät</th><th>Erstmals gesehen</th><th>Zuletzt aktiv</th><th>Anfragen</th><th>Letzter Status</th></tr></thead><tbody id="devices"></tbody></table></div></section>
+<section class="sync-section"><h2>Aktivität</h2><p class="sync-sub">Die letzten 200 authentifizierten Anfragen seit Aktivierung der Aufzeichnung.</p><div class="sync-table"><table><thead><tr><th>Zeit</th><th>Gerät</th><th>Aktion</th><th>Ergebnis</th></tr></thead><tbody id="events"></tbody></table></div></section>
+</div></main><footer>bisqwitt.dev <span>Privater Arbeitsbereich</span></footer></div><script type="module" src="/sync.js"></script></body></html>

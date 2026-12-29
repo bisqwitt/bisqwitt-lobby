@@ -10,6 +10,9 @@ test('SSH config is explicit and targets cannot be chosen by browser host or use
   assert.throws(()=>sshSettings({BISQWITT_SSH_ENABLED:'1'}));
   assert.equal(settings.targets.lobby,'bisqwitt.dev');
   assert.equal(settings.targets.codex,'codex-hub.bisqwitt.dev');
+  assert.equal(settings.targets.buglab,'buglab.bisqwitt.dev');
+  assert.equal(settings.targets.storage,'storage.bisqwitt.dev');
+  assert.equal(Object.hasOwn(settings.targets,'monitoring'),false);
   assert.match(settings.targets.sandbox,/^sbx:[a-f0-9-]+:[a-f0-9-]+$/);
   assert.equal(Object.hasOwn(settings.targets,'constructor'),false);
 });

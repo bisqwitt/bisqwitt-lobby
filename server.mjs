@@ -24,6 +24,7 @@ const pages={'/':['lobby.html','text/html'],'/lobby.css':['lobby.css','text/css'
   '/dreamland-night.png':['dreamland-night.png','image/png'],
   }:{}),
   '/terminal.js':['terminal.js','text/javascript'],
+  '/sync.js':['sync.js','text/javascript'], '/sync.css':['sync.css','text/css'],
   '/analytics.css':['analytics.css','text/css'], '/analytics.js':['analytics.js','text/javascript'],
   '/vendor/xterm.js':['node_modules/@xterm/xterm/lib/xterm.js','text/javascript'],
   '/vendor/xterm.css':['node_modules/@xterm/xterm/css/xterm.css','text/css'],
@@ -42,7 +43,7 @@ function getCookie(req,name){
   const value=values.length===1?values[0].slice(name.length+1):'';
   return valid(value)?value:null;
 }
-export function createLobby({passcode,clientSecret,online=true,clock=Date.now,terminal=null,monitoringSecret=null,storageSecret=null,buglabSecret=null,additionalCodes=[],extraServices=[],analyticsDir=''}){
+export function createLobby({passcode,clientSecret,online=true,clock=Date.now,terminal=null,monitoringSecret=null,storageSecret=null,buglabSecret=null,additionalCodes=[],extraServices=[],analyticsDir='',syncFetch=fetch}){
   check(validPassword(passcode),'BISQWITT_ACCESS_CODE: 20 bis 256 Zeichen erforderlich.');
   check(valid(clientSecret),'BISQWITT_SSO_SECRET: 64 zufällige Hex-Zeichen erforderlich.');
   check(!equal(passcode,clientSecret),'SSO-Secret darf nicht dem Zugangscode entsprechen.');
@@ -63,7 +64,7 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
   }
   const analytics=createAnalytics({dataDir:analyticsDir,clock});
   const canAccess=(parent,audience)=>{const session=central.get(parent);return !!session&&(session.owner||session.services.includes(audience))};
-  const record=(parent,service,visit)=>{if(service==='lobby'?['/','/analytics','/ssh'].includes(visit?.route):services.get(service)?.pages.includes(visit?.route))analytics.record({session:central.get(parent),service,visit})};
+  const record=(parent,service,visit)=>{if(service==='lobby'?['/','/analytics','/ssh','/sync'].includes(visit?.route):services.get(service)?.pages.includes(visit?.route))analytics.record({session:central.get(parent),service,visit})};
   const central=new Map(),tickets=new Map(),grants=new Map(),limits=new Map(),sshTickets=new Map();
   const cookieName=online?sessionCookie:'bisqwitt-local';
   function cookie(res,value,age){
@@ -129,6 +130,22 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
         return reply({authenticated:!!parent,...(body.includeOwner===true?{owner:!!(parent&&central.get(parent)?.owner)}:{})});
       }
       if(post)check(req.headers.origin===origin,'Ungültige Herkunft.',403);
+      if(!post&&url.pathname==='/sync'){
+        const parent=parentFor(req);if(!parent)return redirect(res,'/');
+        check(central.get(parent).owner,'Nicht autorisiert.',403);
+        record(parent,'lobby',visitMetadata(req,'/sync'));
+        res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(new URL('sync.html',import.meta.url)));
+      }
+      if(!post&&url.pathname==='/sync/data'){
+        check(central.get(parentFor(req))?.owner,'Nicht autorisiert.',403);
+        check(storageSecret,'Storage-Verbindung noch nicht eingerichtet.',503);
+        limit('sync-overview',30);
+        let response;
+        try{response=await syncFetch('https://storage.bisqwitt.dev/internal/mise/overview',{headers:{Authorization:'Bearer '+storageSecret},redirect:'error',signal:AbortSignal.timeout(25000)});
+          if(!response.ok)throw Error('Storage unavailable');
+          return reply(await response.json());
+        }catch{check(false,'Sync-API momentan nicht erreichbar.',503)}
+      }
       if(!post&&url.pathname==='/analytics'){
         const parent=parentFor(req);if(!parent)return redirect(res,'/');
         check(central.get(parent).owner,'Nicht autorisiert.',403);
