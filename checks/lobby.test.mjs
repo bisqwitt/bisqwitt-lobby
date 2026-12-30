@@ -267,3 +267,15 @@ test('Codex requests setup through the internal API without a browser session',a
   assert.equal(job.id,result.data.id);
   assert.equal(job.setup_path,body.container);
 });
+
+test('Beren uses an optional separate owner PIN and reauthenticates as Beren',async t=>{
+  const berenPin='012345';
+  const terminal={closeAll(){},revoke(){},targets:()=>[{id:'lobby',available:true}]};
+  const {call}=await setup(t,terminal,null,{berenPin});
+  assert.equal((await call('/login',{code:berenPin})).status,200);
+  assert.equal((await call('/ssh/ticket',{code:passcode,target:'lobby'})).status,401);
+  assert.equal((await call('/ssh/ticket',{code:berenPin,target:'lobby'})).status,200);
+  const disabled=await setup(t);
+  assert.equal((await disabled.call('/login',{code:berenPin})).status,401);
+  assert.throws(()=>createLobby({passcode,clientSecret,berenPin:'12345'}),/Invalid Beren PIN/);
+});

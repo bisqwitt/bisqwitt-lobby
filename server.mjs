@@ -45,7 +45,7 @@ function getCookie(req,name){
   const value=values.length===1?values[0].slice(name.length+1):'';
   return valid(value)?value:null;
 }
-export function createLobby({buildOptions={},passcode,clientSecret,online=true,clock=Date.now,terminal=null,monitoringSecret=null,storageSecret=null,buglabSecret=null,additionalCodes=[],extraServices=[],analyticsDir='',syncFetch=fetch}){
+export function createLobby({buildOptions={},berenPin,passcode,clientSecret,online=true,clock=Date.now,terminal=null,monitoringSecret=null,storageSecret=null,buglabSecret=null,additionalCodes=[],extraServices=[],analyticsDir='',syncFetch=fetch}){
   check(validPassword(passcode),'BISQWITT_ACCESS_CODE: 20 bis 256 Zeichen erforderlich.');
   check(valid(clientSecret),'BISQWITT_SSO_SECRET: 64 zufällige Hex-Zeichen erforderlich.');
   check(!equal(passcode,clientSecret),'SSO-Secret darf nicht dem Zugangscode entsprechen.');
@@ -60,6 +60,10 @@ export function createLobby({buildOptions={},passcode,clientSecret,online=true,c
     services.set(service.id,service);
   }
   const codes=[{id:'bisqwitt',type:'bisqwitt',code:passcode,owner:true,services:[]}];
+  if(berenPin!==undefined){
+    check(typeof berenPin==='string'&&/^[0-9]{6}$/.test(berenPin),'Invalid Beren PIN.');
+    codes.push({id:'beren',type:'Beren',code:berenPin,owner:true,services:[]});
+  }
   for(const entry of additionalCodes){
     check(nameOk(entry.id)&&nameOk(entry.type)&&validPassword(entry.code)&&!codes.some(c=>c.id===entry.id||equal(c.code,entry.code))&&![...services.values()].some(v=>equal(v.secret,entry.code)),'Invalid additional access code.');
     check(Array.isArray(entry.services)&&entry.services.every(id=>services.has(id)),'Invalid access code services.');
@@ -204,7 +208,7 @@ export function createLobby({buildOptions={},passcode,clientSecret,online=true,c
         check(terminal,'SSH ist noch nicht eingerichtet.',503);
         limit('ssh',8);
         const body=await read(req);
-        check(typeof body.code==='string'&&equal(body.code.trim(),passcode),'Zugangscode prüfen.',401);
+        check(typeof body.code==='string'&&codes.some(c=>c.owner&&c.id===central.get(parent).codeId&&equal(body.code.trim(),c.code)),'Zugangscode prüfen.',401);
         check(terminal.targets().some(target=>target.id===body.target&&target.available),'SSH-Ziel nicht verfügbar.',400);
         // One outstanding, short-lived, single-use ticket per parent session.
         for(const [id,ticket] of sshTickets)if(ticket.parent===parent)sshTickets.delete(id);
@@ -277,6 +281,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
     gitToken:process.env.BUILDS_GITEA_TOKEN,storageToken:process.env.MAC_DEPLOY_STORAGE_TOKEN,
     internalToken:process.env.BUILDS_API_TOKEN,migrationToken:process.env.BUILDS_MIGRATION_TOKEN
   };
-  const server=createLobby({online,buildOptions,monitoringSecret:process.env.BISQWITT_MONITOR_SECRET,storageSecret:process.env.BISQWITT_STORAGE_SSO_SECRET,buglabSecret:process.env.BISQWITT_BUGLAB_SSO_SECRET,additionalCodes:JSON.parse(process.env.BISQWITT_ACCESS_CODES_JSON||'[]'),extraServices:JSON.parse(process.env.BISQWITT_SSO_CLIENTS_JSON||'[]'),analyticsDir:process.env.ANALYTICS_DATA_DIR||'',passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET,terminal});
+  const server=createLobby({online,buildOptions,berenPin:process.env.BISQWITT_BEREN_PIN,monitoringSecret:process.env.BISQWITT_MONITOR_SECRET,storageSecret:process.env.BISQWITT_STORAGE_SSO_SECRET,buglabSecret:process.env.BISQWITT_BUGLAB_SSO_SECRET,additionalCodes:JSON.parse(process.env.BISQWITT_ACCESS_CODES_JSON||'[]'),extraServices:JSON.parse(process.env.BISQWITT_SSO_CLIENTS_JSON||'[]'),analyticsDir:process.env.ANALYTICS_DATA_DIR||'',passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET,terminal});
   server.listen(Number(process.env.PORT||8080),online?'::':'127.0.0.1',()=>console.log('Bisqwitt Hub bereit'));
 }
