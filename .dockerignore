@@ -23,3 +23,14 @@
 !sync.html
 !sync.js
 !sync.css
+
+!build-service.mjs
+!mac-builds.mjs
+!mac-deploy.mjs
+!mac-worker.mjs
+!mac-builds.html
+!mac-builds.js
+!builds.css
+!validation.mjs
+!github-shared.mjs
+!gitea-api.mjs

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iOS Builds – Bisqwitt</title><link rel="stylesheet" href="/builds.css"></head>
+<body><main class="mac-page">
+<a href="/" class="mac-back">← Zurück zur Lobby</a>
+<div class="page-heading"><div><h1>iOS Builds</h1><p>Baue und installiere deine iOS-Apps.</p></div><div class="mac-summary"><span id="workerStatus" class="status-pill" role="status">Verbindung wird geprüft…</span><span id="distributionStatus" class="status-pill"></span></div></div>
+<p id="error" role="alert"></p>
+<div class="mac-dashboard">
+  <section class="panel build-history">
+    <div class="section-heading"><h2>Build-Verlauf</h2><div class="build-filter"><select id="buildProjectFilter" aria-label="Build-Projekt filtern"><option value="">Alle Projekte</option></select><select id="buildStatusFilter" aria-label="Build-Status filtern"><option value="">Alle Status</option><option value="done">Erfolgreich</option><option value="running">Läuft</option><option value="queued">Wartet</option><option value="error">Fehlgeschlagen</option><option value="cancelled">Abgebrochen</option></select></div></div>
+    <div id="jobs" class="build-list"></div>
+  </section>
+  <div class="mac-controls">
+    <section class="card"><h2>Build starten</h2><form id="start"><label>iOS-Projekt<select id="project" required></select></label><button class="primary wide" id="build" disabled>Build starten</button></form></section>
+    <section class="card"><h2>iOS-Projekt hinzufügen</h2><p id="setupStatus" role="status"></p><form id="setupForm"><label>Git-Repository<select id="setupProject" required></select></label><details><summary>Xcode-Einstellungen (optional)</summary><label>Scheme<input id="setupScheme" maxlength="120" placeholder="Automatisch erkennen"></label><label>Projekt / Workspace<input id="setupPath" maxlength="240" placeholder="z. B. ios/App.xcodeproj"></label></details><p>Klont das Repository, aktiviert Push-Builds und startet den ersten Build. Apple-Signierung muss bereits verfügbar sein.</p><label class="checkbox-label"><input type="checkbox" id="setupConfirm" required> Ich vertraue dem Repository-Code und erlaube seine Ausführung auf meinem Mac.</label><button class="primary wide" id="setupButton" disabled>iOS-Projekt einrichten</button></form></section>
+    <section class="card"><h2>Push-Builds</h2><p id="gitStatus"></p><div id="gitLinks"></div><details id="linkSettings"><summary>Push-Builds verwalten</summary><button id="hooks">Git-Webhooks aktualisieren</button><p id="hooksStatus" role="status"></p><form id="linkForm"><label>Git-Repository<select id="gitProject" required></select></label><label>Mac-Projekt<select id="gitMacProject" required></select></label><button id="linkButton" class="primary wide">Push-Build aktivieren</button></form></details></section>
+    <details id="workerSettings" class="card worker-settings"><summary>Mac-Worker verwalten</summary><p>Nur bei einer neuen Verbindung brauchst du einen neuen Token. Er ersetzt den bisherigen.</p><button id="pair">Worker-Token erstellen</button><pre id="token" hidden></pre><p>Den Token ausschliesslich in der privaten Token-Datei auf dem Mac speichern.</p><a href="/mac-worker.mjs" download>Mac-Worker herunterladen</a></details>
+  </div>
+</div>
+</main><script type="module" src="/mac-builds.js"></script></body></html>

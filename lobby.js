@@ -17,6 +17,7 @@ function show(page){
 }
 function signedIn(){
   if(continuation){location.replace(continuation);return}
+  if(params.get('next')==='builds'){location.replace('/builds');return}
   show('dashboard');
 }
 async function start(){

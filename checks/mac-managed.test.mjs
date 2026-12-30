@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createMacBuilds} from '../mac-builds.mjs';
+import {xcodeContainer,isIOSApp,safeScheme} from '../mac-worker.mjs';
+
+test('managed setup is opt-in, queues offline, rejects duplicates and links only after success',()=>{
+  const db=new DatabaseSync(':memory:');let now=100000;
+  const mac=createMacBuilds(db,()=>now);mac.pair();
+  const legacy=[{id:'mise',name:'Mise',git:{repo:'bisqwitt/mise',branch:'main'},ipa:true}];
+  mac.poll({projects:legacy});
+  assert.throws(()=>mac.enqueueSetup('bisqwitt/sport','main'),{status:409});
+  mac.poll({projects:legacy,managedSetup:true});
+  assert.throws(()=>mac.enqueueSetup('bisqwitt/mise','main'),{status:409});
+  assert.throws(()=>mac.enqueueSetup('bisqwitt/sport','main','-bad'),{status:400});
+  assert.throws(()=>mac.enqueueSetup('bisqwitt/sport','main','','../outside.xcodeproj'),{status:400});
+  now+=100000;assert.equal(mac.state().online,false);
+  const {id,project}=mac.enqueueSetup('bisqwitt/sport','main','SportApp','ios/SportApp.xcodeproj');
+  assert.throws(()=>mac.enqueueSetup('bisqwitt/sport','main'),{status:409});
+  assert.equal(mac.enqueueAutomatic({repo:'bisqwitt/sport',branch:'main',sha:'a'.repeat(40)}).ignored,true);
+  assert.equal(mac.poll({projects:legacy}).job,null);
+  const {job}=mac.poll({projects:legacy,managedSetup:true});
+  assert.equal(job.kind,'setup');assert.equal(job.id,id);assert.equal(job.setup_scheme,'SportApp');
+  mac.report({id,lease:job.lease,status:'done'});
+  assert.equal(mac.state().links[0].repo,'bisqwitt/sport');
+  const projects=[...legacy,{id:project,name:'SportApp',git:{repo:'bisqwitt/sport',branch:'main'},ipa:true,managed:true}];
+  const first=mac.poll({projects,managedSetup:true}).job;
+  assert.equal(first.project,project);
+  mac.report({id:first.id,lease:first.lease,status:'error'});
+  const push=mac.enqueueAutomatic({repo:'bisqwitt/sport',branch:'main',sha:'b'.repeat(40)});
+  assert.equal(mac.poll({projects,managedSetup:true}).job.id,push.id);
+  db.close();
+});
+test('failed managed setup is not linked and retry reuses the same checkout',()=>{
+  const db=new DatabaseSync(':memory:');const mac=createMacBuilds(db);mac.pair();
+  mac.poll({projects:[],managedSetup:true});
+  const first=mac.enqueueSetup('bisqwitt/sport','main');
+  const {job}=mac.poll({projects:[],managedSetup:true});
+  mac.report({id:job.id,lease:job.lease,status:'error',detail:'No iOS scheme'});
+  assert.deepEqual(mac.state().links,[]);
+  const next=mac.enqueueSetup('bisqwitt/sport','main','SportApp');
+  assert.equal(next.project,first.project);assert.notEqual(next.id,first.id);db.close();
+});
+test('Xcode detection only accepts repository-local projects and iOS application targets',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mac-detect-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  fs.mkdirSync(path.join(root,'ios','SportApp.xcodeproj'),{recursive:true});
+  assert.equal(xcodeContainer(root),'ios/SportApp.xcodeproj');
+  assert.throws(()=>xcodeContainer(root,'../outside.xcodeproj'));
+  fs.mkdirSync(path.join(root,'Other.xcodeproj'));
+  assert.throws(()=>xcodeContainer(root),/Mehrere/);
+  assert.equal(xcodeContainer(root,'ios/SportApp.xcodeproj'),'ios/SportApp.xcodeproj');
+  fs.mkdirSync(path.join(root,'SportApp.xcworkspace'));
+  assert.equal(xcodeContainer(root),'SportApp.xcworkspace');
+  assert.equal(isIOSApp([{buildSettings:{WRAPPER_EXTENSION:'app',SUPPORTED_PLATFORMS:'iphoneos iphonesimulator'}}]),true);
+  assert.equal(isIOSApp([{buildSettings:{WRAPPER_EXTENSION:'appex',SUPPORTED_PLATFORMS:'iphoneos'}}]),false);
+  assert.equal(isIOSApp([{buildSettings:{WRAPPER_EXTENSION:'app',SUPPORTED_PLATFORMS:'macosx'}}]),false);
+  assert.equal(safeScheme('-bad'),false);
+});
+

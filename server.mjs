@@ -1,3 +1,4 @@
+import {createBuildService} from './build-service.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +24,7 @@ const pages={'/':['lobby.html','text/html'],'/lobby.css':['lobby.css','text/css'
   '/dreamland.js':['dreamland.js','text/javascript'],'/dreamland-world.png':['dreamland-world.png','image/png'],
   '/dreamland-night.png':['dreamland-night.png','image/png'],
   }:{}),
+  '/builds.css':['builds.css','text/css'],'/mac-builds.js':['mac-builds.js','text/javascript'],'/mac-worker.mjs':['mac-worker.mjs','text/javascript'],
   '/terminal.js':['terminal.js','text/javascript'],
   '/sync.js':['sync.js','text/javascript'], '/sync.css':['sync.css','text/css'],
   '/analytics.css':['analytics.css','text/css'], '/analytics.js':['analytics.js','text/javascript'],
@@ -43,10 +45,11 @@ function getCookie(req,name){
   const value=values.length===1?values[0].slice(name.length+1):'';
   return valid(value)?value:null;
 }
-export function createLobby({passcode,clientSecret,online=true,clock=Date.now,terminal=null,monitoringSecret=null,storageSecret=null,buglabSecret=null,additionalCodes=[],extraServices=[],analyticsDir='',syncFetch=fetch}){
+export function createLobby({buildOptions={},passcode,clientSecret,online=true,clock=Date.now,terminal=null,monitoringSecret=null,storageSecret=null,buglabSecret=null,additionalCodes=[],extraServices=[],analyticsDir='',syncFetch=fetch}){
   check(validPassword(passcode),'BISQWITT_ACCESS_CODE: 20 bis 256 Zeichen erforderlich.');
   check(valid(clientSecret),'BISQWITT_SSO_SECRET: 64 zufällige Hex-Zeichen erforderlich.');
   check(!equal(passcode,clientSecret),'SSO-Secret darf nicht dem Zugangscode entsprechen.');
+  const builds=buildOptions===null?null:createBuildService(buildOptions);
   const services=new Map([['hub',{origin:hubOrigin,secret:clientSecret,pages:['/']}]]);
   const candidates=[{id:'monitoring',origin:monitoringOrigin,secret:monitoringSecret,pages:['/']},{id:'storage',origin:'https://storage.bisqwitt.dev',secret:storageSecret,pages:['/']},{id:'buglab',origin:'https://buglab.bisqwitt.dev',secret:buglabSecret,pages:['/']},...extraServices];
   const nameOk=value=>typeof value==='string'&&/^[a-z0-9][a-z0-9_-]{0,39}$/.test(value);
@@ -106,6 +109,18 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
       const url=new URL(req.url,origin);
       check(url.origin===origin,'Ungültiger Pfad.',400);
       prune();
+      if(!post&&url.pathname==='/builds'){
+        const parent=parentFor(req);
+        if(!parent)return redirect(res,'/?next=builds');
+        check(central.get(parent).owner,'Nicht autorisiert.',403);
+        record(parent,'lobby',visitMetadata(req,'/builds'));
+        res.setHeader('Content-Type','text/html; charset=utf-8');
+        return res.end(fs.readFileSync(new URL('mac-builds.html',import.meta.url)));
+      }
+      if(['/mac-builds/','/mac-worker/','/mac-install/','/mac-manifest/','/internal/builds/'].some(p=>url.pathname.startsWith(p))||url.pathname==='/gitea/webhook'){
+        check(builds,'Für Builds muss ein dauerhaftes Volume unter /data eingerichtet sein.',503);
+        return await builds.handle(req,res,reply,central.get(parentFor(req))?.owner,origin);
+      }
       // Server-to-server only, with a separate client credential (never sent to browsers).
       if(post&&['/sso/exchange','/sso/session','/sso/revoke','/sso/login'].includes(url.pathname)){
         const auth=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
@@ -243,7 +258,7 @@ export function createLobby({passcode,clientSecret,online=true,clock=Date.now,te
       if(!terminal.accept(req,socket,head,{parent,target:ticket.target,validSession:()=>central.get(parent)?.expiry>clock()}))return deny();
     }catch{socket.destroy()}
   });
-  server.on('close',()=>terminal?.closeAll());
+  server.on('close',()=>{builds?.close();terminal?.closeAll()});
   return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
@@ -257,6 +272,11 @@ if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
       terminal=createTerminals({settings,WebSocketServer,Client,Sandbox});
     }
   }catch{console.error('SSH-Konfiguration ungültig. Terminal deaktiviert; Lobby bleibt verfügbar.')}
-  const server=createLobby({online,monitoringSecret:process.env.BISQWITT_MONITOR_SECRET,storageSecret:process.env.BISQWITT_STORAGE_SSO_SECRET,buglabSecret:process.env.BISQWITT_BUGLAB_SSO_SECRET,additionalCodes:JSON.parse(process.env.BISQWITT_ACCESS_CODES_JSON||'[]'),extraServices:JSON.parse(process.env.BISQWITT_SSO_CLIENTS_JSON||'[]'),analyticsDir:process.env.ANALYTICS_DATA_DIR||'',passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET,terminal});
+  const buildOptions=online&&process.env.RAILWAY_VOLUME_MOUNT_PATH!=='/data'?null:{
+    directory:online?'/data/builds':path.join(import.meta.dirname,'.builds'),
+    gitToken:process.env.BUILDS_GITEA_TOKEN,storageToken:process.env.MAC_DEPLOY_STORAGE_TOKEN,
+    internalToken:process.env.BUILDS_API_TOKEN,migrationToken:process.env.BUILDS_MIGRATION_TOKEN
+  };
+  const server=createLobby({online,buildOptions,monitoringSecret:process.env.BISQWITT_MONITOR_SECRET,storageSecret:process.env.BISQWITT_STORAGE_SSO_SECRET,buglabSecret:process.env.BISQWITT_BUGLAB_SSO_SECRET,additionalCodes:JSON.parse(process.env.BISQWITT_ACCESS_CODES_JSON||'[]'),extraServices:JSON.parse(process.env.BISQWITT_SSO_CLIENTS_JSON||'[]'),analyticsDir:process.env.ANALYTICS_DATA_DIR||'',passcode:process.env.BISQWITT_ACCESS_CODE,clientSecret:process.env.BISQWITT_SSO_SECRET,terminal});
   server.listen(Number(process.env.PORT||8080),online?'::':'127.0.0.1',()=>console.log('Bisqwitt Hub bereit'));
 }

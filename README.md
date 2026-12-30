@@ -75,3 +75,109 @@ Analytics erfasst nur angemeldete Seitenaufrufe; API-, Health- und Asset-Aufrufe
 ## Sync-API
 
 Die Owner-Übersicht unter `/sync` ruft die Aktivitätsmetadaten serverseitig über den bestehenden Storage-SSO-Schlüssel ab. Der native Sync-Schlüssel und Rezeptinhalte gelangen nicht in die Übersicht. Storage zuerst aktualisieren; die Daten werden erst ab Einführung der Aufzeichnung erfasst.
+
+## iOS Builds
+
+Die Lobby betreibt /builds, die Warteschlange, den Worker-Zugang, die Git-Webhooks und die IPA-Verteilung. Nur der Owner verwaltet Builds. Der Mac verbindet sich direkt mit der Lobby.
+
+### Railway und Umzug
+
+1. Vor dem Wechsel laufende Builds abschliessen, den Mac-Worker pausieren und während des Umzugs keine Pushes auslösen. Beide Volumes sichern.
+2. Lobby mit persistentem Volume /data betreiben. Die SQLite-Datei liegt unter /data/builds/builds.sqlite. Ohne Volume bleibt die Build-API auf Railway deaktiviert.
+3. BUILDS_GITEA_TOKEN mit Zugriff auf die gewünschten Repositories und deren Webhooks sowie MAC_DEPLOY_STORAGE_TOKEN wie im Storage setzen. Für neue Projekte und Statusabfragen aus Codex Hub dasselbe separate BUILDS_API_TOKEN in Lobby und Codex Hub setzen (32 zufällige Bytes als 64 kleine Hex-Zeichen).
+4. Für bestehende Daten temporär ein anderes zufälliges BUILDS_MIGRATION_TOKEN im gleichen Format in Lobby und Codex Hub setzen. Zuerst Lobby, dann Codex Hub deployen. Noch keinen Worker koppeln. Im Codex-Hub-Container einmal node /app/migrate-builds.mjs ausführen. Nur die drei Build-Tabellen werden übertragen. Das Ziel muss leer sein. Die Quelle bleibt unverändert.
+5. In /builds den Verlauf prüfen und unter Push-Builds verwalten auf Git-Webhooks aktualisieren klicken. Beide Migrationstoken entfernen. Der Codex Hub benötigt den Storage-Token nicht mehr.
+6. Worker-Datei von https://bisqwitt.dev/mac-worker.mjs aktualisieren und mit der bisherigen Konfiguration neu starten. Alte Worker werden vorübergehend über den Codex Hub weitergeleitet. Bei einer Erstinstallation ohne Umzug stattdessen einen neuen Token erzeugen.
+7. Einen Test-Push durchführen und prüfen, dass nur ein Auftrag für die Commit-ID erscheint. Für einen Rollback vor weiteren Builds den alten Hub wiederherstellen, die Webhooks auf dessen alte Adresse zurückstellen und den alten Worker starten.
+
+## Mac Build Worker (private iOS builds)
+
+1. On the Mac, install Node.js 22 or newer and Xcode; confirm
+   `node --version` and `xcodebuild -version`. Open Xcode once and complete its
+   initial setup. Keep the Mac awake and connected to the internet.
+2. In the lobby, open **iOS Builds**, create a worker token, and copy it privately.
+   On the Mac, open Terminal and run:
+
+   ```sh
+   umask 077
+   mkdir -p ~/.bisqwitt-mac-worker
+   cd ~/.bisqwitt-mac-worker
+   curl --fail --silent --show-error https://bisqwitt.dev/mac-worker.mjs -o mac-worker.mjs
+   read -rs 'WORKER_TOKEN?Worker token: '; echo
+   printf '%s\n' "$WORKER_TOKEN" > token
+   unset WORKER_TOKEN
+   ```
+
+   The read command assumes macOS's default zsh. Never paste the token into a
+   chat, command argument, or Git repository.
+
+3. Create a test config first:
+
+   ```sh
+   cat > config.json <<'JSON'
+   {"projects":[{"id":"test","name":"Mac connection test","directory":"/tmp","commands":[["/usr/bin/sw_vers"]]}]}
+   JSON
+   node mac-worker.mjs
+   ```
+
+   In the Hub, check that the worker is online and start the connection test.
+   Leave the process running for now. Stop it with Ctrl+C before editing the config.
+4. Configure a real project using its local absolute Git clone directory and
+   locally approved executables in the commands array. For example, use
+   `["/usr/bin/git","pull","--ff-only"]` followed by an absolute path to a
+   locally reviewed build/distribution script. The Hub never sends shell commands,
+   paths or arguments to the Mac. Do not use sudo or grant full disk access.
+5. For native iOS, register your iPhone UDID in the Apple Developer portal,
+   configure the correct signing team and bundle ID in Xcode, and manually
+   verify an archive/export as an Ad Hoc / Release Testing signed IPA once.
+   Save Xcode's generated ExportOptions.plist and use it in the local script
+   (`xcodebuild archive`, then `xcodebuild -exportArchive`). Configure a private
+   distribution route, e.g. Firebase App Distribution using a dedicated
+   service account credential stored outside the project.
+   Verify installation on your phone before automating it.
+
+The first version supports explicit manual build requests. Automatic Git-push
+triggers, automatic startup and live terminal/development on the Mac are not
+included yet. Build output stays on the Mac; the Hub shows status and step number.
+The worker stops accepting new requests when disconnected; an already started
+local process may continue. If a connection is lost, inspect the Mac before
+starting another build. Token rotation revokes the preceding worker token.
+
+### OTA distribution via Bisqwitt Storage
+
+Set the same separate random 64-hex MAC_DEPLOY_STORAGE_TOKEN on the
+Lobby and Storage Railway services. Do not use or expose the Mac worker
+token here. Deploy Storage first, then Lobby. Update mac-worker.mjs on
+the Mac from the existing download URL without replacing the token file.
+
+Add an optional "ipa" property to a locally configured project in config.json,
+pointing at the signed IPA after the configured commands finish. The worker
+extracts app name, bundle ID and build number, requests a private upload
+signature, sends the IPA directly to the bucket and confirms its size.
+Successful jobs have an Install on iPhone button. It creates a signed
+10-minute web install link; its manifest provides a short-lived S3 download
+URL. iOS still prompts the user to confirm installation. A registered,
+correctly provisioned iPhone is required.
+
+For a first test, use a known exported IPA and a harmless command such as
+/usr/bin/sw_vers, then replace the command list with archive/export commands
+using the project's scheme and the known working ExportOptions.plist.
+A build job without an "ipa" property still works as before.
+No automatic build-artifact retention is configured yet.
+
+## Git und automatische iOS-Builds
+
+- In Gitea unter Settings / Applications einen Token des Benutzers `bisqwitt` mit `write:repository` und `read:user` erstellen. Private Repositories muessen erlaubt sein.
+- Auf dem Mac das private Repository einmalig klonen/verbinden, einen Git-Token mit Leseberechtigung im macOS-Schluesselbund speichern und eine saubere Checkout des richtigen Branches sicherstellen. Xcode-Signierung und IPA-Build-Skript einmalig konfigurieren.
+- Die aktuelle mac-worker.mjs vom Hub herunterladen. Im vorhandenen Projekt-Eintrag in config.json das Feld `"git": {"repo":"bisqwitt/mise","branch":"main","remote":"bisqwitt"}` ergaenzen (Remote-Name ggf. anpassen). Worker neu starten. Der Remote muss HTTPS auf git.bisqwitt.dev nutzen.
+- In der Lobby unter **iOS Builds** das importierte Git-Projekt und sein konfiguriertes Mac-Projekt auswaehlen und **Push-Build aktivieren**. Das registriert einen signierten Gitea-Push-Webhook.
+- Ein Push auf den verbundenen Branch erzeugt einen dauerhaften Build-Auftrag. Der Worker prueft die Commit-ID und aktualisiert den sauberen Checkout nur per Fast-Forward. Anschliessend fuehrt er das lokal autorisierte Build-Skript aus, laedt eine frische IPA hoch und zeigt den Installationsbutton an. Ein spaeterer Push kann einen frueheren Auftrag ueberholen; in diesem Fall wird der alte Commit nicht gebaut. Installation auf dem iPhone erfolgt per Antippen, nicht still im Hintergrund.
+
+### iOS-Projekte automatisch in iOS Builds einrichten
+
+- Einmalig den aktuellen Mac-Worker herunterladen und den launchd-Dienst neu starten. Vorhandene manuelle config.json-Projekte bleiben erhalten.
+- Ein Repository in Git erstellen. Im Bereich **iOS Builds > iOS-Projekt einrichten** das Repository auswählen und der Ausführung des vertrauenswürdigen Projektcodes zustimmen.
+- Der Mac klont das Repository in einen separaten Checkout unter `~/.bisqwitt-mac-worker/managed`. Git-Zugriff verwendet den bestehenden macOS-Schlüsselbund für den Benutzer `bisqwitt` und HTTPS. Falls noch kein Git-Token gespeichert ist, muss dieser einmalig im Schlüsselbund hinterlegt werden. Der Hub überträgt seinen Gitea-Token nicht an den Mac.
+- Der Worker erkennt Xcode-Workspace/Projekt und iOS-App-Scheme; bei Mehrdeutigkeit kann ein relativer .xcodeproj/.xcworkspace-Pfad und Scheme im Formular vorgegeben werden. Nur iOS-App-Schemes werden registriert, keine beliebigen Befehle. Nach erfolgreicher Einrichtung aktiviert der Hub den Push-Webhook und stellt den ersten Build in die Warteschlange.
+- Verwaltete Projekte verwenden den festen Xcode-Archive- und Release-Testing-Exportprozess mit automatischer Signierung. Apple-Developer-Team, Zertifikate, Geräte und gegebenenfalls Berechtigungen müssen im Xcode-Projekt bzw. auf dem Mac vorhanden sein. Andere Build-Frameworks und manuelle Signing-Profile werden in diesem Modus nicht automatisch eingerichtet; dafür bleiben die bisherigen lokalen Worker-Einträge verfügbar.
+- Fehlgeschlagene Einrichtungen lassen sich mit korrigiertem Scheme/Projektpfad erneut einreichen. Bestehende manuell konfigurierte App-Repositories können wie bisher verknüpft werden, statt einen zweiten Checkout zu erzeugen.

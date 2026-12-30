@@ -203,3 +203,67 @@ test('direct Buglab login verifies central codes and service permissions without
  assert.equal((await call('/sso/login',{code:allowedCode},buglab)).status,429);
  advance(60001);assert.equal((await call('/sso/login',{code:allowedCode},buglab)).status,200);
 });
+
+import {DatabaseSync} from 'node:sqlite';
+import {createHmac} from 'node:crypto';
+import {createMacBuilds} from '../mac-builds.mjs';
+
+test('Owner imports build history once, updates the Git hook and uses the original worker',async t=>{
+  const db=new DatabaseSync(':memory:'),mac=createMacBuilds(db);
+  const {token}=mac.pair(),repo='bisqwitt/demo',branch='main',sha='a'.repeat(40);
+  const projects=[{id:'demo',name:'Demo',git:{repo,branch},ipa:true}];
+  mac.poll({projects,managedSetup:true});mac.link(repo,branch,'demo');
+  const job=mac.enqueue('demo');const claimed=mac.poll({projects,managedSetup:true}).job;
+  mac.report({id:job.id,lease:claimed.lease,status:'done'});
+  const snapshot={};
+  for(const table of ['mac_build_worker','mac_build_links','mac_build_jobs'])snapshot[table]=db.prepare('SELECT * FROM '+table).all();
+  db.close();
+  const migrationToken='e'.repeat(64),internalToken='f'.repeat(64),hookSecret='d'.repeat(64),hooks=[];
+  const {call}=await setup(t,null,null,{additionalCodes:[{id:'guest',type:'guest',code:'test guest password 1234',services:['hub']}],
+    buildOptions:{migrationToken,internalToken,hookSecret,gitToken:'git',storageToken:'a'.repeat(64),fetchApi:async(url,o)=>{
+      if(url.endsWith('/hooks')&&o.method==='GET')return Response.json([{id:5,config:{url:'https://codex-hub.bisqwitt.dev/gitea/webhook'}}]);
+      if(o.method==='PATCH'){hooks.push(JSON.parse(o.body));return Response.json({})}
+      const info={full_name:repo,default_branch:branch,permissions:{push:true}};
+      return Response.json(url.includes('/user/repos')?[info]:info);
+    }}});
+  assert.equal((await call('/builds')).location,'/?next=builds');
+  await call('/login',{code:'test guest password 1234'});
+  assert.equal((await call('/builds')).status,403);
+  assert.equal((await call('/mac-builds/state')).status,403);
+  await call('/logout',{});
+  await call('/login',{code:passcode});
+  assert.match((await call('/builds')).text,/iOS Builds/);
+  const api={authorization:'Bearer '+internalToken},migration={authorization:'Bearer '+migrationToken};
+  assert.equal((await call('/internal/builds/import',snapshot,api)).status,401);
+  assert.equal((await call('/internal/builds/import',snapshot,migration)).status,200);
+  assert.equal((await call('/internal/builds/import',snapshot,migration)).status,409);
+  const state=(await call('/mac-builds/state')).data;
+  assert.equal(state.jobs[0].id,job.id);assert.equal(state.gitProjects[0].project_id,repo);
+  assert.equal((await call('/mac-builds/hooks',{})).data.count,1);
+  assert.equal(hooks[0].config.url,'https://bisqwitt.dev/gitea/webhook');
+  const push={repository:{full_name:repo},ref:'refs/heads/main',after:sha};
+  const sig=createHmac('sha256',hookSecret).update(JSON.stringify(push)).digest('hex');
+  const incoming=await call('/gitea/webhook',push,{'x-gitea-signature':sig,'x-gitea-event':'push',cookie:''});
+  assert.ok(incoming.data.id);
+  assert.equal((await call('/internal/builds/push',{repo,branch,sha},api)).data.duplicate,true);
+  assert.equal((await call('/internal/builds/status',{repo,sha},api)).data[0].state,'queued');
+  const poll=await call('/mac-worker/poll',{projects},{authorization:'Bearer '+token,cookie:''});
+  assert.equal(poll.data.job.id,incoming.data.id);
+});
+
+test('Codex requests setup through the internal API without a browser session',async t=>{
+  const internalToken='a'.repeat(64),repo='bisqwitt/app',branch='main';
+  const {call}=await setup(t,null,null,{buildOptions:{internalToken,gitToken:'git',storageToken:'b'.repeat(64),
+    fetchApi:async(url,o)=>Response.json(url.endsWith('/hooks')?[]:{full_name:repo,default_branch:branch})}});
+  await call('/login',{code:passcode});
+  const {token}=(await call('/mac-builds/pair',{})).data;
+  const worker={authorization:'Bearer '+token,cookie:''};
+  await call('/mac-worker/poll',{projects:[],managedSetup:true},worker);
+  const body={repo,branch,scheme:'App',container:'App.xcodeproj'};
+  assert.equal((await call('/internal/builds/setup',body)).status,401);
+  const result=await call('/internal/builds/setup',body,{authorization:'Bearer '+internalToken,cookie:''});
+  assert.equal(result.status,202);
+  const {job}=(await call('/mac-worker/poll',{projects:[],managedSetup:true},worker)).data;
+  assert.equal(job.id,result.data.id);
+  assert.equal(job.setup_path,body.container);
+});
